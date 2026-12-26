@@ -28,10 +28,12 @@ const LOOKS = {
         vec2 px = 1. / vec2(textureSize(tHdr, 0)), p = gl_FragCoord.xy;
         // A hand is never quite steady.
         vec2 uv = vUv + (vec2(noise(p * .03), noise(p * .03 + 40.)) - .5) * px * 1.2;
-        float c0 = z(uv), e = 0., g = 0.;
+        vec2 mid = (floor(uv / px) + .5) * px;
+        float c0 = z(mid), e = 0., g = 0.;
         for (int i = 0; i < 4; i++) {
-          vec2 o = (i == 0 ? vec2(1, 0) : i == 1 ? vec2(0, 1) : i == 2 ? vec2(1, 1) : vec2(1, -1)) * px * 1.1;
-          e = max(e, abs(z(uv + o) + z(uv - o) - 2. * c0) / c0);
+          vec2 o = (i == 0 ? vec2(1, 0) : i == 1 ? vec2(0, 1) : i == 2 ? vec2(1, 1) : vec2(1, -1)) * px;
+          // One over depth changes evenly across a flat surface, so only real edges are left.
+          e = max(e, abs(c0 / z(mid + o) + c0 / z(mid - o) - 2.));
           g = max(g, abs(grey(tone(uv + o)) - grey(tone(uv - o))));
         }
         float far = smoothstep(.45, .2, c0 / uFar);

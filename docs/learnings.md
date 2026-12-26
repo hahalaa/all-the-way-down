@@ -9,3 +9,6 @@
 - three.js 0.188 deprecates `PCFSoftShadowMap` and names the thin-film range `iridescenceThicknessMinimum` and `iridescenceThicknessMaximum`.
 - Linux runners on GitHub have no graphics chip, so each 3D frame is drawn in software and takes seconds. The browser tests run on `macos-latest`, which has one. That machine can queue for over ten minutes, so publishing does not wait for it: run `npm test` before every push.
 - `--use-angle=swiftshader` hides the missing chip from `failIfMajorPerformanceCaveat`. Use `--disable-gpu --enable-unsafe-swiftshader` to see what a computer without one shows.
+- A transparent surface that writes depth hides whatever is drawn after it. The thin oxide under the gate hid every electron in the channel until it stopped writing depth.
+- Ink colours are mixed in linear light, where a 20% tint over a dark card is already bright. At night `printed` makes faint ink fainter, or white words on a tinted band drop to 2:1 contrast.
+- To find edges from depth, compare one over depth. It changes evenly across a flat surface, while depth itself bends and draws false lines on distant floors.
