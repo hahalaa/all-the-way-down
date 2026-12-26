@@ -68,13 +68,16 @@ export function ringPlane(w: number, h: number, cx: number, cy: number): THREE.B
 /** Bare chip surface: colours that shift with the angle like oil on water, over wiring that never runs out. */
 export function dieMaterial(map: THREE.Texture, regular: number, from: number): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ map, metalness: 0.75, roughness: 0.3, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessMinimum: 260, iridescenceThicknessMaximum: 260, polygonOffset: true, polygonOffsetFactor: -1 });
-  const u = { uBase: uniformPair('#34496e', '#d6c6ac'), uCopper: uniformPair('#e0995c', '#ecb06a'), uDeep: uniformPair('#0d1420', '#8b6f55'), uFrom: { value: from }, uLight: { value: 0 } };
-  onTheme((t) => (u.uLight.value = mix(0.16, 0.03, t)));
+  const u = { uBase: uniformPair('#34496e', '#d6c6ac'), uCopper: uniformPair('#e0995c', '#ecb06a'), uDeep: uniformPair('#0d1420', '#8b6f55'), uFrom: { value: from }, uLight: { value: 0 }, uDim: { value: 0 } };
+  onTheme((t) => {
+    u.uLight.value = mix(0.16, 0.03, t);
+    u.uDim.value = mix(3.2, regular ? 0.8 : 1.6, t);
+  });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 vRel;\nvoid main() { vRel = position.xy;');
     s.fragmentShader = s.fragmentShader
-      .replace('void main() {', `varying vec2 vRel; uniform vec3 uBase, uCopper, uDeep; uniform float uFrom, uLight; float metalLine; ${CIRCUIT}\nvoid main() {`)
+      .replace('void main() {', `varying vec2 vRel; uniform vec3 uBase, uCopper, uDeep; uniform float uFrom, uLight, uDim; float metalLine; ${CIRCUIT}\nvoid main() {`)
       .replace('#include <map_fragment>', `vec3 plan = texture2D(map, vMapUv).rgb;
         float size = max(length(dFdx(vRel)), length(dFdy(vRel)));
         float deep = smoothstep(uFrom, uFrom * .12, size);
@@ -86,7 +89,9 @@ export function dieMaterial(map: THREE.Texture, regular: number, from: number): 
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (.35 + 1.5 * film), .62 * (1. - deep));`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(roughness, .62, deep);
         ${regular ? 'roughnessFactor = mix(roughnessFactor, .8, smoothstep(8e-4, 1.2e-4, size));' : ''}`)
-      .replace('#include <opaque_fragment>', `${regular ? 'outgoingLight /= 1. + outgoingLight * 1.6 * smoothstep(8e-4, 1.2e-4, size);' : ''}\n#include <opaque_fragment>`)
+      .replace('#include <opaque_fragment>', `// Close up, a bright reflection would burn out to white. Dim it but keep its colour.
+        outgoingLight /= 1. + max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) * uDim * smoothstep(${regular ? '8e-4, 1.2e-4' : '4e-5, 8e-6'}, size);
+#include <opaque_fragment>`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uCopper * metalLine * uLight;');
   };
   m.customProgramCacheKey = () => `die${regular}/${from}`;

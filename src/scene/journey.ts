@@ -37,6 +37,8 @@ export class Director {
   stop: StopId = 'desk';
   /** Seconds since arriving at this stop. Negative while still on the way. */
   time = 0;
+  /** When each scene the visitor has left began, so it stays as it was while it goes out of sight. */
+  private left: Partial<Record<StopId, number>> = {};
   /** Set by the visitor on the transistor stop; undefined lets the scene play by itself. */
   volts: number | undefined;
   fold: number | undefined;
@@ -168,7 +170,7 @@ export class Director {
         return { world: 'desk', at, yaw: CASE_TURN + 0.16, pitch: 0.58, w: L ? 0.082 : 0.048, h: L ? 0.05 : 0.066, aperture: 0.75 };
       }
       case 'transistor':
-        return { world: 'switch', at: v(0, 0.3, 0), yaw: 0.78, pitch: 0.36, w: 13, h: 14, aperture: 0.55 };
+        return { world: 'switch', at: v(0, 0.3, 0), yaw: 0.78, pitch: 0.36, w: 13, h: L ? 14 : 16.5, aperture: 0.55 };
       case 'heap': {
         const [w, h] = this.heap.size(L);
         return board(1.2, 1.95, 1.35, w + 0.12, h + 0.1, L ? 0.14 : 0.08, L ? 0.2 : 0.1, 1.2);
@@ -188,8 +190,9 @@ export class Director {
   go(stop: StopId, o: { cut?: boolean; calm?: boolean } = {}): number {
     // Between the memory chip and the screen the picture travels through the computer, and so does the camera.
     const detour = !o.cut && !o.calm && [[this.stop, stop], [stop, this.stop]].some(([a, b]) => a === 'pixel' && STATES[b].cooler);
+    this.left[this.stop] = this.clock.value - this.time;
     this.stop = stop;
-    this.volts = this.fold = undefined;
+    if (stop === 'transistor') this.volts = this.fold = undefined;
     this.next = detour ? stop : undefined;
     const length = this.fly(detour ? 'computer' : stop, detour ? 1.7 : 2.6, o);
     // With reduced motion, each scene opens on its finished state.
@@ -199,6 +202,8 @@ export class Director {
 
   private fly(stop: StopId, seconds: number, o: { cut?: boolean; calm?: boolean } = {}): number {
     const target = { ...REST, ...STATES[stop] };
+    // The cooler stays out of the way until the memory stick is back in its slot.
+    if (this.next) target.cooler = 1;
     this.deep = !o.cut && !o.calm && (this.stage.scaleOf < 1e-5);
     this.from = o.cut || o.calm ? target : { ...this.moves };
     this.to = target;
@@ -228,6 +233,17 @@ export class Director {
     this.apply(0);
   }
 
+  /** The visitor works the switch. From then on it no longer plays by itself. */
+  take(c: { volts?: number; fold?: number }): void {
+    this.volts = c.volts ?? this.volts ?? this.now.volts;
+    this.fold = c.fold ?? this.fold ?? Math.round(this.now.fold);
+  }
+
+  /** Seconds into a scene. One that has not been visited is finished. */
+  private at(stop: StopId): number {
+    return stop === this.stop ? this.time : this.clock.value - (this.left[stop] ?? -60);
+  }
+
   replay(): void {
     this.time = 0;
     this.volts = this.fold = undefined;
@@ -237,16 +253,18 @@ export class Director {
     this.clock.value += dt;
     this.time += dt;
     if (this.next && !this.stage.flying) {
-      this.time = -this.fly(this.next, 2) * 0.72;
+      const stop = this.next;
       this.next = undefined;
+      this.time = -this.fly(stop, 2) * 0.72;
     }
     if (this.moved < 1) {
       this.moved = Math.min(1, this.moved + dt / this.flight);
       for (const k of Object.keys(REST) as (keyof Moves)[]) {
         // Things leave in the first half of the flight and arrive in the second.
         const out = this.to[k] < this.from[k];
-        const late = k === 'system' || k === 'heap' || k === 'lens' || k === 'rise' ? 0.45 : k === 'turn' ? 0.35 : k === 'lid' ? 0.15 : 0;
-        this.moves[k] = mix(this.from[k], this.to[k], out ? (this.deep ? ramp(this.moved, 0.68, 1) : ramp(this.moved, 0, 0.5)) : ramp(this.moved, late, late + 0.55));
+        // Out of a small world, the heap waits until the camera has passed the place where it stands.
+        const late = this.deep && k === 'heap' ? 0.85 : k === 'system' || k === 'heap' || k === 'lens' || k === 'rise' ? 0.45 : k === 'turn' ? 0.35 : k === 'lid' ? 0.15 : 0;
+        this.moves[k] = mix(this.from[k], this.to[k], out ? (this.deep ? ramp(this.moved, 0.68, 1) : k === 'door' ? ramp(this.moved, 0.4, 0.9) : ramp(this.moved, 0, 0.5)) : ramp(this.moved, late, Math.min(1, late + 0.55)));
       }
     }
     this.apply(dt);
@@ -259,15 +277,15 @@ export class Director {
     const near = this.stage?.scaleOf ?? 1;
     this.spin += dt;
     // Keyboard: the key drops, meets the contact, and is held.
-    const down = stop === 'key' ? ramp(t, 0.6, 2.6) : 0;
+    const down = ramp(this.at('key'), 0.6, 2.6) * m.key;
     room.keyboard.pose(j.letter, m.key, down);
     const seen = stop === 'return' || (stop === 'pixel' && !this.next && t > -2.6) ? j.capital : '';
     const cursor = stop === 'desk' || stop === 'return' ? this.clock.value % 1.1 < 0.6 : true;
     room.monitor.ring.visible = stop === 'pixel' && t > 1.2;
-    const state = seen + cursor;
+    const night = theme.t < 0.5, state = `${seen}${cursor}${night}`;
     if (state !== this.lit) {
       this.lit = state;
-      room.monitor.show(seen, cursor);
+      room.monitor.show(seen, cursor, night);
     }
 
     pc.door.rotation.y = -1.95 * m.door;
@@ -280,11 +298,12 @@ export class Director {
 
     // How completely the camera has left the desk's scale, for things that should not hang in the way of a dive.
     const close = clamp((Math.log(3e-5) - Math.log(near)) / (Math.log(3e-5) - Math.log(4e-6)));
-    this.cpu.pose({ lid: m.lid, turn: m.turn, rise: m.rise }, stop === 'processor' ? t : stop === 'transistor' ? 20 : 0, this.landscape, close);
+    this.cpu.pose({ lid: m.lid, turn: m.turn, rise: m.rise }, this.at('processor'), this.landscape, close);
     this.spark.intensity = mix(0.55, 0.3, theme.t) * m.turn * (1 - 0.88 * close);
-    this.system.pose(m.system, t, this.landscape);
-    this.heap.pose(m.heap, stop === 'heap' ? t : 60, this.landscape);
-    this.lens.pose({ out: m.lens, lift: m.chip, quiet: m.quiet }, stop === 'lens' ? t : 60, this.landscape);
+    this.system.pose(m.system, this.at('system'), this.landscape);
+    this.heap.pose(m.heap, this.at('heap'), this.landscape);
+    this.lens.pose({ out: m.lens, lift: m.chip, quiet: m.quiet }, this.at('lens'), this.landscape);
+    this.lens.open.rim.opacity = clamp(near / 6e-5 - 0.9);
     // The stick on show is the one from the slot.
     pc.sticks.forEach((s, i) => (s.group.position.z = 0.06 + (i === j.home.stick ? 0.9 * ramp(m.lens, 0, 0.5) : 0)));
     pc.sticks[j.home.stick].group.visible = m.lens < 0.5;
@@ -297,13 +316,14 @@ export class Director {
     this.pulse(pc.paths.interrupt, t);
 
     // The transistor plays by itself until the visitor takes over: voltage on, voltage off, fold, voltage on.
-    const auto = { volts: SUPPLY * (ramp(t, 1.5, 3) - ramp(t, 5, 6) + ramp(t, 10.5, 12)), fold: ramp(t, 6.2, 9.8) };
+    const s = this.at('transistor');
+    const auto = { volts: SUPPLY * (ramp(s, 1.5, 3) - ramp(s, 5, 6) + ramp(s, 10.5, 12)), fold: ramp(s, 6.2, 9.8) };
     const want = { volts: this.volts ?? clamp(auto.volts, 0, SUPPLY), fold: this.fold ?? auto.fold };
     const slide = this.volts === undefined && this.fold === undefined ? 1 : 1 - Math.exp(-dt * 5);
     this.now.volts += (want.volts - this.now.volts) * slide;
     this.now.fold += (want.fold - this.now.fold) * slide;
-    if (stop === 'transistor' || near < 1e-3) this.transistor.pose(this.now, dt, 1 - clamp((Math.log(near) - Math.log(4.5e-9)) / Math.log(12)));
-    this.cells.pose(stop === 'cells' ? t : 20);
+    if (stop === 'transistor' || near < 1e-3) this.transistor.pose(this.now, dt, 1 - clamp((Math.log(near) - Math.log(this.landscape ? 4.5e-9 : 6.5e-9)) / Math.log(12)));
+    this.cells.pose(this.at('cells'));
   }
 
   private pulse(path: THREE.Mesh, t: number): void {

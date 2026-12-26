@@ -149,7 +149,7 @@ export function buildTransistor(clock: { value: number }): World & {
   const gate = new Skin(one, metal, 0.21, 1.25, -GATE, GATE);
   // The path the electrons make: nothing while the gate is off, a glowing sheet under it when it is on.
   const path = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
-  onTheme((t) => path.color.copy(dataColor.value).multiplyScalar(mix(1.5, 2.6, t)));
+  onTheme((t) => path.color.copy(dataColor.value).multiplyScalar(mix(0.42, 2.6, t)));
   const channel = new Skin(one, path, 0, 0.03, -GATE - 0.25, GATE + 0.25);
   channel.mesh.castShadow = false;
   channel.mesh.renderOrder = 2;

@@ -56,6 +56,15 @@ test('the visitor can work the transistor', async ({ page }) => {
   await expect(page.locator('#reading')).toHaveText('0.00 V, off');
 });
 
+test('the transistor stops playing by itself once the visitor takes over', async ({ page }) => {
+  await open(page, '#transistor/a/night');
+  await page.locator('#volts').fill('0.35');
+  // Left alone, it would fold about six seconds in.
+  await page.waitForTimeout(9000);
+  await expect(page.locator('#reading')).toHaveText(/^0\.35 V/);
+  await expect(page.locator('#fold')).toHaveText('Fold it into a fin');
+});
+
 test('the browser Back button returns to the stop before', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, '#computer/m/night');

@@ -263,12 +263,13 @@ function openChip(stick: THREE.Group, chip: THREE.Mesh) {
   const target: V3 = [0.013, 0.021, 0];
   const face = put(g, new THREE.Mesh(ringPlane(w, h, target[0], target[1]), dieMaterial(plan, 1, 4e-6)), [target[0], target[1], 0.0052]);
   const rim = signal(letterColor, 0.9);
+  rim.transparent = true;
   const frame = put(g, new THREE.Group(), [0, 0, 0.006]);
   for (const s of [-1, 1]) {
     box(frame, rim, [s * 0.0545, 0, 0], [0.0022, 0.1212, 0.002]).castShadow = false;
     box(frame, rim, [0, s * 0.0595, 0], [0.1112, 0.0022, 0.002]).castShadow = false;
   }
-  return { group: g, face, frame, target };
+  return { group: g, face, frame, rim, target };
 }
 
 export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
@@ -288,6 +289,8 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
     m.castShadow = false;
     return m;
   });
+  // Shut, the lid hides the silicon.
+  const LID = 0.0156;
   let j: Journey | undefined, wide: boolean | undefined;
 
   const layout = (landscape: boolean) => {
@@ -396,7 +399,7 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
       stick.chips.forEach((c) => (c.visible = c !== chip));
       for (const [i, m] of marks.entries()) m.material = i === j.home.chip ? signalLetter : others;
       open.group.position.set(chip.position.x, chip.position.y, 0.0125);
-      lid.position.set(chip.position.x, chip.position.y, 0.0142);
+      lid.position.set(chip.position.x, chip.position.y, LID);
     },
     /** `out` brings everything on stage; `lift` opens the chip; `quiet` clears the cards away before the dive. */
     pose(c: { out: number; lift: number; quiet: number }, t: number, landscape: boolean) {
@@ -410,7 +413,7 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
       });
       thread.reach(c.quiet > 0.02 ? 0 : clamp((t - 1.4) / 4.6));
       open.frame.visible = t > 5.4 || c.lift > 0;
-      lid.position.z = 0.0142 + 0.05 * ramp(c.lift, 0, 0.6);
+      lid.position.z = LID + 0.05 * ramp(c.lift, 0, 0.6);
       lid.position.y = stick.chips[j!.home.chip].position.y + 0.2 * ramp(c.lift, 0.3, 1);
       lid.rotation.x = -0.9 * ramp(c.lift, 0.3, 1);
     },

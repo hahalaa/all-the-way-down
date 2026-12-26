@@ -121,7 +121,7 @@ function outside(clock: { value: number }): THREE.ShaderMaterial {
 }
 
 /** What the notes app draws. Returns where the letter starts. Channels: red is the visitor's letter, green is text, blue is the app's frame. */
-function drawNotes(c: CanvasRenderingContext2D, letter: string, cursor: boolean): number {
+function drawNotes(c: CanvasRenderingContext2D, letter: string, cursor: boolean, night: boolean): number {
   const { px, py } = SCREEN;
   c.globalCompositeOperation = 'source-over';
   c.fillStyle = '#000';
@@ -134,7 +134,7 @@ function drawNotes(c: CanvasRenderingContext2D, letter: string, cursor: boolean)
   c.textAlign = 'left';
   c.fillText('Notes', 64, 57);
   c.textAlign = 'right';
-  c.fillText('22:41', px - 64, 57);
+  c.fillText(night ? '22:41' : '16:41', px - 64, 57);
   c.textAlign = 'left';
   c.fillStyle = GREEN;
   c.font = `500 212px ${SERIF}`;
@@ -188,9 +188,9 @@ function monitor(parent: THREE.Object3D) {
   const tex = new THREE.CanvasTexture(el);
   tex.anisotropy = 8;
   tex.generateMipmaps = true;
-  const show = (letter: string, cursor: boolean) => {
+  const show = (letter: string, cursor: boolean, night = true) => {
     tex.needsUpdate = true;
-    return drawNotes(c, letter, cursor);
+    return drawNotes(c, letter, cursor, night);
   };
   const face = sheet(g, screenMaterial(tex), [0, 0, 0], w, h);
   face.castShadow = face.receiveShadow = false;

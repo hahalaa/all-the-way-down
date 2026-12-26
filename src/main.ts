@@ -63,9 +63,9 @@ function letterKeys(): HTMLElement {
 
 function gateControls(): HTMLElement {
   const slider = el('input', { type: 'range', id: 'volts', min: '0', max: String(SUPPLY), step: '0.01', value: '0' });
-  slider.oninput = () => director && (director.volts = Number(slider.value));
+  slider.oninput = () => director?.take({ volts: Number(slider.value) });
   const fold = el('button', { type: 'button', className: 'plain link', id: 'fold' });
-  fold.onclick = () => director && (director.fold = director.now.fold > 0.5 ? 0 : 1);
+  fold.onclick = () => director?.take({ fold: (director.fold ?? director.now.fold) > 0.5 ? 0 : 1 });
   const label = el('label', {}, 'Voltage on the gate');
   label.htmlFor = 'volts';
   return el('div', { className: 'volts' }, label, el('span', { id: 'reading' }), slider, fold);
