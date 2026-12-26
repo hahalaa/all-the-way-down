@@ -41,10 +41,6 @@ export const CLAIMS = {
     says: 'USB ports may be provided by the chipset or directly by the processor.',
     sources: [{ name: 'AMD AM5 chipsets', url: 'https://www.amd.com/en/products/processors/chipsets/am5.html' }, { name: 'AMD desktop processor specification, native USB', url: 'https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-7-9700x.html' }], checked,
   },
-  'wire-length': {
-    says: 'The wires between a processor and its memory are matched in length.',
-    sources: [{ name: 'Texas Instruments, DDR4 board design and layout guidelines', url: 'https://www.ti.com/lit/an/sprabi1d/sprabi1d.pdf' }], checked,
-  },
   dimm: { says: 'A desktop DDR5 memory module has 288 contacts and stands 31.25 mm tall.', sources: [DIMM], checked },
   'gpu-cores': {
     says: 'Current desktop graphics cards have thousands of small cores.',
@@ -85,8 +81,8 @@ export const CLAIMS = {
     sources: [HU('chapter 6', 'ch6-1'), HU('chapter 7', 'ch7')], checked,
   },
   drift: {
-    says: 'Electrons move at random with heat. A voltage adds a drift on top of that motion.',
-    sources: [HU('chapter 2', 'ch2-2')], checked,
+    says: 'Heat moves electrons in silicon at about 25 million cm/s in random directions. A voltage adds a drift that levels off at about 8 million cm/s.',
+    sources: [HU('chapter 2', 'ch2-2'), HU('chapter 6', 'ch6-1')], checked,
   },
   fin: {
     says: 'In a fin transistor the gate covers the two sides and the top of the fin. Newer designs surround the channel completely.',
@@ -101,8 +97,11 @@ export const CLAIMS = {
     sources: [{ name: 'University of Pennsylvania, CIS 2400, transistors', url: 'https://www.engineering.upenn.edu/~cis2400/24fa/slides/lecture08.pdf' }, { name: 'Tutorialspoint, full adder with NAND gates', url: 'https://www.tutorialspoint.com/digital-electronics/full-adder-with-nand-gates.htm' }], checked,
   },
   billions: {
-    says: 'A current processor chip used in desktops has 28 billion transistors.',
-    sources: [{ name: 'Apple, M4 announcement', url: 'https://www.apple.com/newsroom/2024/05/apple-introduces-m4-chip/' }], checked,
+    says: 'A desktop processor chip has billions of transistors. One chip used in an all-in-one desktop, as well as in tablets, has 28 billion.',
+    sources: [
+      { name: 'PC Gamer on a current desktop processor', url: 'https://www.pcgamer.com/hardware/processors/weve-got-our-hands-on-amd-strix-point-and-granite-ridge-and-theyre-both-so-pretty' },
+      { name: 'Apple, M4 announcement', url: 'https://www.apple.com/newsroom/2024/05/apple-introduces-m4-chip/' }, { name: 'Apple, desktop with M4', url: 'https://www.apple.com/newsroom/2024/10/apple-introduces-new-imac-supercharged-by-m4-and-apple-intelligence/' },
+    ], checked,
   },
   heap: { says: 'An allocator keeps a list of free blocks, stores a header just before each block it hands out, and may take the first gap that fits.', sources: [OSTEP('chapter 17', 'vm-freespace')], checked },
   grow: {
@@ -123,6 +122,10 @@ export const CLAIMS = {
   },
   x8: { says: 'A 16 GB desktop memory module can be made of eight chips that each pass eight bits at a time. Each chip has 8 groups of 4 banks.', sources: [DIMM, DDR5], checked },
   'dram-cell': { says: 'Each bit of main memory is held as charge on a capacitor. The charge leaks away and has to be refreshed.', sources: [BEER], checked },
+  tall: {
+    says: 'A memory capacitor can be more than 20 times taller than it is wide.',
+    sources: [{ name: 'US patent 11,289,487: titanium nitride materials for DRAM capacitors', url: 'https://patents.google.com/patent/US11289487B2/en' }], checked,
+  },
   refresh: {
     says: 'DDR5 memory refreshes every row within 32 milliseconds, about 31 times a second.',
     sources: [{ name: 'Qureshi and others, MINT, MICRO 2024', url: 'https://arxiv.org/pdf/2407.16038' }, BEER], checked,
