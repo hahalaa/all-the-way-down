@@ -94,7 +94,8 @@ export class Stage {
   private lightAt = -1;
 
   constructor(canvas: HTMLCanvasElement, private worlds: Record<WorldName, World>, private quality: { pixels: number; fine: boolean }) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false });
+    // Without a working graphics chip this fails, and the visitor gets the illustrated page instead of a slideshow.
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, failIfMajorPerformanceCaveat: true });
     this.renderer.info.autoReset = false;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
