@@ -97,6 +97,8 @@ await Promise.all(Object.entries(LOOKS).filter(([name]) => !only || only === nam
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on('pageerror', (e) => console.log(name, e.message));
   page.on('console', (m) => m.type() === 'error' && console.log(name, m.text().slice(0, 600)));
+  // Without its web socket the dev server cannot reload the page between pictures.
+  await page.routeWebSocket(/./, () => {});
   await page.goto('http://localhost:5199/');
   await page.waitForSelector('html[data-ready]');
   await page.waitForTimeout(5000);

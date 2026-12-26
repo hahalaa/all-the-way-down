@@ -1,13 +1,12 @@
 // Takes the pictures for the version without 3D. Run `npm run dev -- --port 5199` first, then `node scripts/stills.mjs`.
-import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
 
 const WHEN = { desk: 1, key: 4, computer: 3, system: 9, processor: 8, transistor: 13, heap: 14, lens: 9, cells: 4.6, pixel: 3, return: 3 };
-// Written at the end: the dev server reloads the page whenever a file in public/ changes.
-const taken = [];
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
 await Promise.all(['night', 'afternoon'].map(async (theme) => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 750 } });
+  // Without its web socket the dev server cannot reload the page between pictures.
+  await page.routeWebSocket(/./, () => {});
   await page.goto(`http://localhost:5199/#desk/a/${theme}`);
   await page.waitForSelector('html[data-ready]');
   await page.addStyleTag({ content: '#caption, header, #gauge, #labels { display: none !important }' });
@@ -21,9 +20,7 @@ await Promise.all(['night', 'afternoon'].map(async (theme) => {
       director.time = time;
     }, [stop, time]);
     await page.waitForTimeout(500);
-    taken.push([`public/stills/${stop}-${theme}.jpg`, await page.screenshot({ type: 'jpeg', quality: 82 })]);
+    await page.screenshot({ path: `public/stills/${stop}-${theme}.jpg`, type: 'jpeg', quality: 82 });
   }
 }));
 await browser.close();
-await mkdir('public/stills', { recursive: true });
-for (const [path, picture] of taken) await writeFile(path, picture);
