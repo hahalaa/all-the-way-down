@@ -7,3 +7,5 @@
 - `requestAnimationFrame` timings mean little on a busy machine. Check the load average first and use `EXT_disjoint_timer_query_webgl2` for GPU time.
 - Replacing the caption removes the button that had keyboard focus. Focus moves to the new heading, which also makes screen readers announce the stop.
 - three.js 0.188 deprecates `PCFSoftShadowMap` and names the thin-film range `iridescenceThicknessMinimum` and `iridescenceThicknessMaximum`.
+- Linux runners on GitHub have no graphics chip, so each 3D frame is drawn in software and takes seconds. The browser tests run on `macos-latest`, which has one. That machine can queue for over ten minutes, so publishing does not wait for it: run `npm test` before every push.
+- `--use-angle=swiftshader` hides the missing chip from `failIfMajorPerformanceCaveat`. Use `--disable-gpu --enable-unsafe-swiftshader` to see what a computer without one shows.

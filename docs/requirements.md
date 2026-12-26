@@ -31,8 +31,19 @@ The heap's allocator and the operating system's services run in TypeScript, outs
 - All words live in `src/content/stops.ts` and are used by the page, screen readers and the version without 3D.
 - Every claim has an entry in `src/content/claims.ts`. A test fails if a claim is missing or unused.
 - Quality adapts. If more than one frame in ten is late, sharpness drops first, then soft shadows and focus blur.
-- Without 3D, the site becomes one illustrated page. `scripts/stills.mjs` takes its pictures.
+- Without 3D, or without a graphics chip, the site becomes one illustrated page. `scripts/stills.mjs` takes its pictures.
 - No linter plugins: TypeScript in strict mode and oxlint cover what the project needs.
+
+## Speed
+
+Measured on 26 December 2026 at every stop of the night journey, with `npm run dev`. The budget is 95% of frames within 17 ms on a laptop and 34 ms on a phone.
+
+| Device | Screen | 95% of frames within | Longest frame |
+| --- | --- | --- | --- |
+| Real laptop (Apple M3), headless Chrome | 1440 x 900 at 2x | 16.8 ms at every stop, 33.4 ms in the first seconds while the quality settles | 200 ms, once, at the first key press |
+| Simulated phone (the same laptop) | 390 x 844 at 3x | 16.8 ms | 50 ms, once, at the first key press |
+
+The simulated phone only checks the layout and the smaller picture. It says nothing about a phone's graphics chip.
 
 ## Next
 
