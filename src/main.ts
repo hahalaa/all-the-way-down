@@ -27,7 +27,11 @@ function readLink(): void {
   here.stop = Math.max(0, STOPS.findIndex((s) => s.id === stop));
   if (/^[a-z]$/.test(letter ?? '')) here.letter = letter;
 }
-const writeLink = () => history.replaceState(null, '', here.stop ? `#${STOPS[here.stop].id}/${here.letter}/${here.theme}` : location.pathname + location.search);
+/** `step` adds a page to the browser's history, so its Back button goes to the last stop. */
+const writeLink = (step = false) => {
+  const link = here.stop ? `#${STOPS[here.stop].id}/${here.letter}/${here.theme}` : location.pathname + location.search;
+  history[step ? 'pushState' : 'replaceState']('ours', '', link);
+};
 
 let director: Director | undefined;
 let journey = takeJourney(here.letter);
@@ -64,8 +68,10 @@ function gateControls(): HTMLElement {
   fold.onclick = () => director && (director.fold = director.now.fold > 0.5 ? 0 : 1);
   const label = el('label', {}, 'Voltage on the gate');
   label.htmlFor = 'volts';
-  return el('div', { className: 'volts' }, label, el('output', { id: 'reading' }), slider, fold);
+  return el('div', { className: 'volts' }, label, el('span', { id: 'reading' }), slider, fold);
 }
+
+const PICK = 'Choose a name in the picture to see what that part is for.';
 
 function showCaption(): void {
   const s = STOPS[here.stop], last = here.stop === STOPS.length - 1;
@@ -74,7 +80,7 @@ function showCaption(): void {
   const body: Node[] = [el(here.stop ? 'h2' : 'h1', { textContent: s.title, tabIndex: -1 }), ...s.text(journey).map((t) => el('p', { textContent: t }))];
   body.push(el('p', { className: 'sr', textContent: `In the picture: ${s.picture(journey)}` }));
   if (s.id === 'desk') body.push(letterKeys());
-  if (s.id === 'computer') body.push(el('p', { className: 'hint', id: 'part', ariaLive: 'polite' }));
+  if (s.id === 'computer') body.push(el('p', { className: 'hint', id: 'part', ariaLive: 'polite', textContent: PICK }));
   if (s.id === 'transistor') body.splice(2, 0, gateControls());
   if (here.stop) {
     const nav = el('nav', { className: 'nav' });
@@ -84,7 +90,7 @@ function showCaption(): void {
     nav.append(el('span', { className: 'count', textContent: `${here.stop} of ${STOPS.length - 1}` }));
     body.push(nav);
   }
-  if (['key', 'system', 'processor', 'transistor', 'heap', 'lens', 'cells'].includes(s.id) && !calm.matches)
+  if (['key', 'system', 'processor', 'transistor', 'heap', 'lens', 'cells'].includes(s.id))
     body.push(el('button', { type: 'button', className: 'plain link', textContent: 'Watch this again', onclick: () => director?.replay() }));
   body.push(finePrint(s));
   caption.replaceChildren(...body);
@@ -119,11 +125,18 @@ function begin(letter: string): void {
   travel(1);
 }
 
-function travel(to: number, cut = false): void {
-  if (drawFlat) return drawFlat();
+function travel(to: number, cut = false, step = true): void {
+  const was = here.stop;
   here.stop = Math.min(STOPS.length - 1, Math.max(0, to));
   part = undefined;
-  writeLink();
+  writeLink(step && here.stop !== was);
+  if (drawFlat) {
+    drawFlat();
+    const section = caption.children[here.stop];
+    section.scrollIntoView();
+    section.querySelector<HTMLElement>('h1, h2')!.focus({ preventScroll: true });
+    return;
+  }
   showCaption();
   // The button that was pressed is gone, so continue from the new heading.
   caption.querySelector<HTMLElement>('h1, h2')?.focus({ preventScroll: true });
@@ -154,26 +167,32 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowLeft') travel(here.stop - 1);
 });
 addEventListener('hashchange', () => {
-  const was = here.letter;
+  const was = here.letter, stop = here.stop;
   readLink();
   if (here.letter !== was) {
     journey = takeJourney(here.letter);
     director?.setLetter(here.letter);
   }
   const theme = /night|afternoon/.exec(location.hash)?.[0] as Theme | undefined;
-  if (theme) here.theme = theme;
+  // Going back through the journey keeps the light as it is now; a link that was typed or pasted sets it.
+  if (theme && history.state !== 'ours') here.theme = theme;
   showTheme();
-  travel(here.stop);
+  if (here.stop !== stop || here.letter !== was) travel(here.stop, false, false);
 });
 
 // ---------------------------------------------------------------- Fitting the picture around the words
 
+/** A window this low, such as a phone on its side, gives its whole height to both the words and the picture. */
+const SHORT = 560;
 function fit(): void {
   if (!director) return;
   const w = innerWidth, h = innerHeight, c = caption.getBoundingClientRect();
   if (c.width > w * 0.9) {
     const top = $('gauge').getBoundingClientRect().bottom + 8;
     director.resize(w, h, { x: 0.02, y: top / h, w: 0.96, h: Math.max(0.2, (c.top - top - 8) / h) });
+  } else if (h <= SHORT) {
+    const left = c.right + 12, top = $('theme').getBoundingClientRect().bottom + 6;
+    director.resize(w, h, { x: left / w, y: top / h, w: (w - left - 12) / w, h: ($('gauge').getBoundingClientRect().top - top - 8) / h });
   } else {
     const left = c.right + 24;
     director.resize(w, h, { x: left / w, y: 0.075, w: (w - left - 74) / w, h: 0.85 });
@@ -213,7 +232,7 @@ view.addEventListener('wheel', (e) => {
 // ---------------------------------------------------------------- Names pinned to parts
 
 let part: string | undefined;
-const shown = new Map<string, { tag: HTMLElement; line: SVGLineElement; dot: SVGCircleElement }>();
+const shown = new Map<string, Tag>();
 const NS = 'http://www.w3.org/2000/svg';
 const lines = document.createElementNS(NS, 'svg');
 tags.append(lines);
@@ -221,8 +240,19 @@ tags.append(lines);
 function choosePart(id: string): void {
   part = part === id ? undefined : id;
   const p = $('part');
-  if (p) p.textContent = PARTS.find((x) => x.id === part)?.says ?? '';
+  if (p) p.textContent = PARTS.find((x) => x.id === part)?.says ?? PICK;
   fit();
+}
+
+type Tag = { tag: HTMLElement; line: SVGLineElement; dot: SVGCircleElement };
+function tagFor(l: { id: string; text: string }): Tag {
+  const button = STOPS[here.stop].id === 'computer';
+  const tag = button ? el('button', { type: 'button', className: 'tag', textContent: l.text, onclick: () => choosePart(l.id) }) : el('span', { className: 'tag', textContent: l.text });
+  const line = document.createElementNS(NS, 'line'), dot = document.createElementNS(NS, 'circle');
+  dot.setAttribute('r', '3.5');
+  lines.append(line, dot);
+  tags.append(tag);
+  return { tag, line, dot };
 }
 
 function placeLabels(): void {
@@ -234,36 +264,47 @@ function placeLabels(): void {
     s.dot.remove();
     shown.delete(id);
   }
-  const boxes: { x: number; y: number; w: number; h: number }[] = [];
   const c = caption.getBoundingClientRect(), g = $('gauge').getBoundingClientRect(), narrow = c.width > innerWidth * 0.9;
-  for (const l of list) {
-    let s = shown.get(l.id);
-    if (!s) {
-      const button = STOPS[here.stop].id === 'computer';
-      const tag = button ? el('button', { type: 'button', className: 'tag', textContent: l.text, onclick: () => choosePart(l.id) }) : el('span', { className: 'tag', textContent: l.text });
-      const line = document.createElementNS(NS, 'line'), dot = document.createElementNS(NS, 'circle');
-      dot.setAttribute('r', '3.5');
-      lines.append(line, dot);
-      tags.append(tag);
-      shown.set(l.id, (s = { tag, line, dot }));
-    }
+  const short = !narrow && innerHeight <= SHORT;
+  const west = narrow ? 6 : c.right + 8, east = innerWidth - (narrow || short ? 6 : 70);
+  const top = narrow ? g.bottom + 4 : short ? 56 : 80, bottom = (narrow ? c.top : short ? g.top : innerHeight - 20) - 4;
+  const items = list.map((l) => {
+    const s = shown.get(l.id) ?? tagFor(l);
+    shown.set(l.id, s);
     if (s.tag instanceof HTMLButtonElement) s.tag.setAttribute('aria-pressed', String(part === l.id));
-    const p = director!.stage.project(l.at);
-    const w = s.tag.offsetWidth, h = s.tag.offsetHeight;
-    const hide = !p || p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight;
-    for (const x of [s.tag, s.line, s.dot]) x.style.visibility = hide ? 'hidden' : 'visible';
-    if (hide || !p) continue;
+    const p = director!.stage.project(l.at), w = s.tag.offsetWidth, h = s.tag.offsetHeight;
+    return { s, p: p ?? { x: -1, y: -1 }, w, h, x: 0, y: 0, side: 0 };
+  });
+  if ((narrow || short) && items.length > 4) {
+    // In a small window the names stand in two columns at the edges, clear of the parts they point to.
+    for (const side of [-1, 1]) {
+      const column = items.filter((i) => (i.p.x < (west + east) / 2 ? -1 : 1) === side).sort((a, b) => a.p.y - b.p.y);
+      let y = top;
+      for (const i of column) {
+        Object.assign(i, { side, x: side < 0 ? west : east - i.w, y: Math.max(y, i.p.y - i.h / 2) });
+        y = i.y + i.h + 4;
+      }
+      y = bottom;
+      for (const i of column.reverse()) {
+        i.y = Math.min(i.y, y - i.h);
+        y = i.y - 4;
+      }
+    }
+  } else items.forEach((i, n) => {
     // Start just above the part and move up or down until nothing is in the way.
-    const x = Math.max(narrow ? 6 : c.right + 8, Math.min(innerWidth - w - (narrow ? 6 : 70), p.x - w / 2));
-    const lo = narrow ? g.bottom + 4 : 80, hi = (narrow ? c.top : innerHeight - 20) - h - 4;
-    let y = p.y - h - 26;
-    const clash = (v: number) => v < lo || v > hi || boxes.some((b) => x < b.x + b.w + 6 && x + w + 6 > b.x && v < b.y + b.h + 5 && v + h + 5 > b.y)
-      || (!narrow && x + w > g.left - 6 && v + h > g.top - 6);
-    for (let k = 0; clash(y) && k < 60; k++) y = p.y - h - 26 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 9 + (k % 2 ? h : 0);
-    boxes.push({ x, y, w, h });
+    const { p, w, h } = i, before = items.slice(0, n);
+    i.x = Math.max(west, Math.min(east - w, p.x - w / 2));
+    i.y = p.y - h - 26;
+    const clash = () => i.y < top || i.y > bottom - h || before.some((b) => i.x < b.x + b.w + 6 && i.x + w + 6 > b.x && i.y < b.y + b.h + 5 && i.y + h + 5 > b.y)
+      || (!narrow && !short && i.x + w > g.left - 6 && i.y + h > g.top - 6);
+    for (let k = 0; clash() && k < 60; k++) i.y = p.y - h - 26 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 9 + (k % 2 ? h : 0);
+  });
+  for (const { s, p, w, h, x, y, side } of items) {
+    const hide = p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight;
+    for (const e of [s.tag, s.line, s.dot]) e.style.visibility = hide ? 'hidden' : 'visible';
     s.tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-    const from = y + h < p.y ? y + h : y > p.y ? y : p.y;
-    for (const [k, v] of Object.entries({ x1: x + w / 2, y1: from, x2: p.x, y2: p.y })) s.line.setAttribute(k, v.toFixed(1));
+    const from = side ? { x: side < 0 ? x + w : x, y: y + h / 2 } : { x: x + w / 2, y: Math.max(y, Math.min(y + h, p.y)) };
+    for (const [k, v] of Object.entries({ x1: from.x, y1: from.y, x2: p.x, y2: p.y })) s.line.setAttribute(k, v.toFixed(1));
     s.dot.setAttribute('cx', p.x.toFixed(1));
     s.dot.setAttribute('cy', p.y.toFixed(1));
   }
@@ -290,9 +331,11 @@ function readGate(): void {
   const { volts, fold } = director.now;
   const slider = $<HTMLInputElement>('volts');
   if (document.activeElement !== slider || director.volts === undefined) slider.value = String(volts);
-  const on = conduction(volts);
-  out.textContent = `${volts.toFixed(2)} V, ${on > 0.5 ? 'on' : on > 0.02 ? 'opening' : 'off'}`;
   $('fold').textContent = (director.fold ?? fold) > 0.5 ? 'Unfold it flat' : 'Fold it into a fin';
+  const on = conduction(volts);
+  const text = `${volts.toFixed(2)} V, ${on > 0.5 ? 'on' : on > 0.02 ? 'opening' : 'off'}`;
+  if (text === out.textContent) return;
+  out.textContent = slider.ariaValueText = text;
 }
 
 // ---------------------------------------------------------------- Start
@@ -313,7 +356,7 @@ async function start(): Promise<void> {
     director = new Director(view, small ? { pixels: 1.5, fine: false } : { pixels: 1.3, fine: true });
     director.setLetter(here.letter);
     fit();
-    director.go(STOPS[here.stop].id, { cut: true });
+    director.go(STOPS[here.stop].id, { cut: true, calm: calm.matches });
     // A handle for the screenshot scripts; left out of the built site.
     if (import.meta.env.DEV) Object.assign(window, { director, travel, begin, here, showTheme, look });
     run(look);
@@ -377,9 +420,13 @@ function run(look: typeof import('./scene/look')): void {
 function readFlat(): void {
   root.classList.add('flat');
   view.remove();
+  // The stills were taken once, with one letter.
+  const shown = takeJourney('a');
   const draw = () => caption.replaceChildren(...STOPS.map((s, i) => el('section', {},
-    el('img', { src: `${import.meta.env.BASE_URL}stills/${s.id}-${here.theme}.jpg`, alt: s.picture(journey), loading: 'lazy', width: 1200, height: 750 }),
-    el(i ? 'h2' : 'h1', { textContent: s.title }), ...s.text(journey).map((t) => el('p', { textContent: t })), ...(i ? [] : [letterKeys()]), finePrint(s))));
+    el('img', { src: `${import.meta.env.BASE_URL}stills/${s.id}-${here.theme}.jpg`, alt: s.picture(shown), loading: 'lazy', width: 1200, height: 750 }),
+    el(i ? 'h2' : 'h1', { textContent: s.title, tabIndex: -1 }), ...s.text(journey).map((t) => el('p', { textContent: t })),
+    ...(i ? [] : [letterKeys(), el('p', { className: 'hint', textContent: 'This device cannot show the 3D version, so the journey is told in pictures. They follow the letter a; the words follow the letter you choose.' })]),
+    ...(s.id === 'computer' ? [el('ul', {}, ...PARTS.map((p) => el('li', { textContent: `${p.name}: ${p.says}` })))] : []), finePrint(s))));
   draw();
   const flip = $('theme').onclick!;
   $('theme').onclick = (e) => {
@@ -387,6 +434,7 @@ function readFlat(): void {
     draw();
   };
   drawFlat = draw;
+  if (here.stop) travel(here.stop, true, false);
 }
 
 void start().then(() => root.setAttribute('data-ready', ''));

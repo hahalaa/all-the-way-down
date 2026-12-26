@@ -14,7 +14,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--back); color: var(--ink); }
 body { font: 500 17px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
-#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; opacity: 0; transition: opacity 1.1s; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; opacity: 0; transition: opacity .6s; }
 #view.ready { opacity: 1; }
 #view:active { cursor: grabbing; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
@@ -32,12 +32,14 @@ header > * { pointer-events: auto; background: var(--plate); padding: 7px 14px; 
 #caption { position: fixed; left: 40px; bottom: 40px; width: 392px; max-height: calc(100% - 130px); overflow-y: auto; background: var(--plate); padding: 26px 28px 22px; }
 #caption h1, #caption h2 { font: 500 35px/1.08 var(--serif); margin: 0 0 14px; letter-spacing: -.005em; text-wrap: balance; }
 [data-stop="desk"] #caption h1 { font-size: 50px; line-height: .98; }
-#caption p { font: 400 18.5px/1.48 var(--serif); margin: 0 0 12px; text-wrap: pretty; hanging-punctuation: first; }
+#caption :is(p, li) { font: 400 18.5px/1.48 var(--serif); margin: 0 0 12px; text-wrap: pretty; hanging-punctuation: first; }
 #caption .hint { font: 500 16px/1.4 var(--sans); color: var(--quiet); }
-.nav { display: flex; align-items: baseline; gap: 22px; margin-top: 18px; }
+.nav { display: flex; align-items: baseline; gap: 22px; margin-top: 12px; }
+/* The way on stays in sight however long the words are. */
+#caption .nav { position: sticky; bottom: -22px; background: var(--plate); padding: 6px 0; z-index: 1; }
 .go { font: 700 19px/1.2 var(--sans); min-height: 44px; border-bottom: 3px solid var(--press); }
 .plain { min-height: 44px; }
-.nav .count { margin-left: auto; color: var(--quiet); }
+.nav .count { margin-left: auto; white-space: nowrap; color: var(--quiet); }
 details { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
 summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; color: var(--quiet); list-style: none; }
 summary::-webkit-details-marker { display: none; }
@@ -54,7 +56,7 @@ summary::after { content: "+"; margin-left: auto; font-size: 22px; }
 .volts { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; align-items: center; margin-top: 14px; }
 .volts #fold { justify-self: start; }
 .volts label { color: var(--quiet); }
-.volts output { font: 500 16px var(--mono); }
+#reading { font: 500 16px var(--mono); }
 .volts input { grid-column: 1 / -1; width: 100%; height: 32px; accent-color: var(--press); }
 
 #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
@@ -88,9 +90,10 @@ a { color: var(--letter); }
 .flat header { position: static; }
 .flat #caption { position: static; width: min(720px, 100%); max-height: none; margin: 0 auto 60px; }
 .flat #caption section { margin-bottom: 54px; }
+.flat #caption ul { padding-left: 20px; }
 .flat #caption img { width: 100%; height: auto; display: block; margin-bottom: 18px; }
 
-@media (max-width: 760px), (max-aspect-ratio: 9/10) {
+@media (max-aspect-ratio: 1/1) {
   header { padding: calc(env(safe-area-inset-top) + 10px) 12px 0; }
   header > * { padding: 5px 11px; }
   #name { font-size: 17px; }
@@ -99,19 +102,35 @@ a { color: var(--letter); }
   #caption h1, #caption h2 { font-size: 27px; margin-bottom: 8px; }
   [data-stop="desk"] #caption h1 { font-size: 36px; }
   #caption p { font-size: 17px; line-height: 1.42; margin-bottom: 9px; }
-  .nav { margin-top: 8px; position: sticky; bottom: calc(env(safe-area-inset-bottom) * -1 - 12px); background: var(--plate); padding: 4px 0 6px; }
+  #caption .nav { margin-top: 6px; bottom: calc(env(safe-area-inset-bottom) * -1 - 12px); }
+  .nav { gap: 16px; }
+  .go { font-size: 17.5px; }
   .keys button { flex: 1 1 0; height: 44px; font-size: 18px; }
-  #gauge { left: 12px; right: 12px; bottom: auto; top: calc(env(safe-area-inset-top) + 62px); width: auto; display: flex; justify-content: space-between; gap: 14px; text-align: left; padding: 4px 11px 5px; }
+  #gauge { left: 12px; right: 12px; bottom: auto; top: calc(env(safe-area-inset-top) + 62px); width: auto; text-align: left; padding: 4px 11px 5px; }
   #gauge p { font-size: 14px; }
-  #clock { text-align: right; }
-  #depth, #ruler span { display: none; }
+  #depth, #ruler span:first-child { display: none; }
   #labels .tag { font-size: 14.5px; padding: 3px 7px; }
-  #labels button.tag { min-height: 30px; }
+  #labels button.tag { min-height: 36px; }
 }
-@media (max-height: 760px) and (min-width: 761px) {
+@media (max-height: 760px) and (min-aspect-ratio: 1/1) {
   #caption { bottom: 24px; padding: 20px 24px 16px; }
   #caption h2 { font-size: 30px; }
   #caption p { font-size: 17px; }
   #gauge { bottom: 24px; }
+}
+/* A phone on its side, or a laptop zoomed to 200%: words down the whole left edge, the picture beside them. */
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) {
+  #name, #depth, #ruler span:first-child { display: none; }
+  header { justify-content: flex-end; padding: 6px max(8px, env(safe-area-inset-right)); }
+  #caption { left: 0; top: 0; bottom: 0; width: min(46vw, 370px); max-height: none; padding: 14px 18px 8px max(18px, env(safe-area-inset-left)); }
+  #caption h2 { font-size: 25px; margin-bottom: 7px; }
+  [data-stop="desk"] #caption h1 { font-size: 30px; margin-bottom: 7px; }
+  #caption p { font-size: 16px; line-height: 1.38; margin-bottom: 8px; }
+  #caption .nav { margin-top: 4px; bottom: -8px; gap: 16px; }
+  .go { font-size: 17px; }
+  .keys button { height: 38px; }
+  #gauge { left: calc(min(46vw, 370px) + 12px); right: 12px; bottom: 8px; width: auto; text-align: left; padding: 4px 11px 5px; }
+  #gauge p { font-size: 14px; }
+  #labels .tag { font-size: 14.5px; padding: 3px 7px; }
 }
 @media (prefers-reduced-motion: reduce) { #view { transition: none; } }

@@ -56,6 +56,29 @@ test('the visitor can work the transistor', async ({ page }) => {
   await expect(page.locator('#reading')).toHaveText('0.00 V, off');
 });
 
+test('the browser Back button returns to the stop before', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, '#computer/m/night');
+  await page.locator('.go').click();
+  await expect(heading(page)).toHaveText('The operating system');
+  await page.goBack();
+  await expect(heading(page)).toHaveText('Inside the computer');
+  await page.goForward();
+  await expect(heading(page)).toHaveText('The operating system');
+});
+
+test('the way on is in view at every stop, however short the window', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [width, height] of [[844, 390], [1000, 600], [360, 640]]) {
+    await page.setViewportSize({ width, height });
+    for (const { id, title } of STOPS.slice(1)) {
+      await open(page, `?${width}#${id}/w/night`);
+      await expect(heading(page)).toHaveText(title);
+      await expect(page.locator('.go')).toBeInViewport({ ratio: 1 });
+    }
+  }
+});
+
 test('a damaged link opens the start, and a good one opens its stop', async ({ page }) => {
   await open(page, '#nowhere/77/green');
   await expect(heading(page)).toHaveText('All the Way Down');
@@ -85,6 +108,8 @@ test('without 3D the whole story is there as an illustrated page', async ({ page
   }
   await page.getByRole('button', { name: 'z', exact: true }).click();
   await expect(page.locator('#caption')).toContainText('your Z');
+  await open(page, '?again#lens/z/night');
+  await expect(page.getByRole('heading', { name: 'The Software Lens' })).toBeInViewport();
 });
 
 test('losing the graphics context brings the visitor back to the same stop', async ({ page }) => {
