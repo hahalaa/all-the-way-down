@@ -1,0 +1,318 @@
+/** The director: puts the worlds together and says what each stop looks like and what moves there. */
+import * as THREE from 'three';
+import { dataColor, glow, mix, theme } from './look';
+import { clamp, ramp } from './kit';
+import { Stage, type Free, type Shot, type World } from './stage';
+import { buildComputer, CPU, STICK, STICKS } from './computer';
+import { buildRoom, SCREEN } from './room';
+import { BLOCKS, buildProcessor } from './processor';
+import { buildHeap, buildLens, buildSystem } from './software';
+import { buildTransistor } from './transistor';
+import { buildCells } from './cells';
+import { NotesApp, REGIONS, takeJourney, type Journey } from '../model/app';
+import { PARTS, type StopId } from '../content/stops';
+import { SUPPLY } from '../model/logic';
+
+/** Everything that opens, lifts or appears, from 0 to 1. */
+const REST = { key: 0, door: 0, cooler: 0, lid: 0, turn: 0, rise: 0, system: 0, heap: 0, lens: 0, chip: 0, quiet: 0 };
+type Moves = typeof REST;
+const OPEN: Partial<Moves> = { door: 1 };
+const STATES: Record<StopId, Partial<Moves>> = {
+  desk: {}, key: { key: 1 }, computer: OPEN,
+  system: { ...OPEN, cooler: 1, system: 1 },
+  processor: { ...OPEN, cooler: 1, lid: 1, turn: 1, rise: 1 },
+  transistor: { ...OPEN, cooler: 1, lid: 1, turn: 1, rise: 1 },
+  heap: { ...OPEN, cooler: 1, heap: 1 },
+  lens: { ...OPEN, cooler: 1, lens: 1 },
+  cells: { ...OPEN, cooler: 1, lens: 1, chip: 1, quiet: 1 },
+  pixel: {}, return: {},
+};
+const CASE_TURN = -0.6;
+
+type Label = { id: string; text: string; at: THREE.Vector3 };
+
+export class Director {
+  readonly stage: Stage;
+  journey: Journey = takeJourney('a');
+  stop: StopId = 'desk';
+  /** Seconds since arriving at this stop. Negative while still on the way. */
+  time = 0;
+  /** Set by the visitor on the transistor stop; undefined lets the scene play by itself. */
+  volts: number | undefined;
+  fold: number | undefined;
+  readonly now = { volts: 0, fold: 0 };
+  private clock = { value: 0 };
+  private room;
+  private pc = buildComputer();
+  private cpu;
+  private system;
+  private heap;
+  private lens;
+  private transistor;
+  private cells;
+  private worlds: Record<'desk' | 'switch' | 'cells', World>;
+  private from: Moves = { ...REST };
+  private to: Moves = { ...REST };
+  private moves: Moves = { ...REST };
+  private moved = 0;
+  private flight = 2.4;
+  /** Leaving a small world: nothing may close until the camera has climbed out. */
+  private deep = false;
+  private landscape = true;
+  private pixel = new THREE.Vector3();
+  private lit: string | undefined;
+  private spin = 0;
+  private spark;
+
+  constructor(canvas: HTMLCanvasElement, quality: { pixels: number; fine: boolean }) {
+    const scene = new THREE.Scene();
+    this.room = buildRoom(scene, this.clock);
+    this.pc.group.position.set(3.35, 1.37, -0.9);
+    this.pc.group.rotation.y = CASE_TURN;
+    scene.add(this.pc.group);
+    this.cpu = buildProcessor(this.pc.inside, CPU);
+    this.system = buildSystem(this.pc.inside);
+    this.heap = buildHeap(this.pc.inside);
+    this.lens = buildLens(this.pc.inside, this.clock);
+    this.system.group.position.set(1.12, 1.95, 1.25);
+    this.heap.group.position.set(1.2, 1.95, 1.35);
+    this.lens.group.position.set(1.2, 1.95, 1.35);
+    // A close light over the chip, so its colours shift as the camera moves.
+    const spark = new THREE.PointLight('#dfe9ff', 1, 1.2, 1.6);
+    spark.position.set(CPU[0] - 0.16, CPU[1] + 0.2, 0.32);
+    this.pc.inside.add(spark);
+    this.spark = spark;
+    this.transistor = buildTransistor(this.clock);
+    this.cells = buildCells();
+    const home = { at: new THREE.Vector3(), turn: new THREE.Quaternion(), scale: 1 };
+    this.worlds = { desk: { scene, anchor: home, near: [1, 1] }, switch: this.transistor, cells: this.cells };
+    this.stage = new Stage(canvas, this.worlds, quality);
+    this.setLetter('a');
+  }
+
+  setLetter(letter: string): void {
+    this.journey = takeJourney(letter);
+    const { space } = new NotesApp();
+    this.cpu.prepare(this.journey);
+    this.system.prepare(this.journey);
+    this.heap.prepare(this.journey);
+    this.lens.prepare(this.journey, REGIONS.map((r) => Math.floor(space.translate(r.from).pa / 4096)));
+    this.cells.prepare(this.journey);
+    this.pixel = this.room.monitor.pixelOf(this.journey.capital);
+    this.room.monitor.ring.position.copy(this.pixel).sub(SCREEN.at);
+    this.lit = undefined;
+  }
+
+  resize(w: number, h: number, free: Free): void {
+    this.landscape = w * free.w > 620 && w * free.w > h * free.h * 0.8;
+    this.anchor();
+    // Re-aim first: the arrangement itself depends on the window's shape.
+    this.stage.resize(w, h, free);
+    if (!this.stage.flying) this.stage.go(this.shot(), 0);
+  }
+
+  /** Fix where the two small worlds sit, with everything in the position it will have when the camera gets there. */
+  private anchor(): void {
+    const { cpu, lens, worlds } = this;
+    const up = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+    const pin = (o: THREE.Object3D, w: World) => {
+      o.updateWorldMatrix(true, false);
+      o.getWorldPosition(w.anchor.at);
+      o.getWorldQuaternion(w.anchor.turn).multiply(up);
+    };
+    cpu.pose({ lid: 1, turn: 1, rise: 0 }, 0, this.landscape, 0);
+    const target = new THREE.Object3D();
+    target.position.set(...cpu.target);
+    cpu.face.add(target);
+    pin(target, worlds.switch);
+    target.removeFromParent();
+    lens.pose({ out: 1, lift: 0, quiet: 0 }, 0, this.landscape);
+    pin(lens.open.face, worlds.cells);
+    this.apply(0);
+  }
+
+  private onBoard(x: number, y: number, z: number): THREE.Vector3 {
+    return this.pc.inside.localToWorld(new THREE.Vector3(x, y, z));
+  }
+
+  private shot(): Shot {
+    const L = this.landscape;
+    this.pc.group.updateWorldMatrix(true, true);
+    const board = (x: number, y: number, z: number, w: number, h: number, yaw = 0, pitch = 0, aperture = 1): Shot =>
+      ({ world: 'desk', at: this.onBoard(x, y, z), yaw: CASE_TURN + yaw, pitch, w, h, aperture });
+    const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    switch (this.stop) {
+      case 'desk':
+      case 'return':
+        return L ? { world: 'desk', at: v(0.5, 2.25, -0.4), yaw: 0.05, pitch: 0.13, w: 12.7, h: 7.4, aperture: 0.7 }
+          : { world: 'desk', at: v(-1.35, 2.2, -0.4), yaw: 0.1, pitch: 0.16, w: 6.5, h: 7.2, aperture: 0.7 };
+      case 'key':
+        return { world: 'desk', at: this.room.keyboard.where(this.journey.letter, 1).add(v(0, -0.12, 0)), yaw: 0.42, pitch: 0.2, w: 0.62, h: 0.58, aperture: 0.8 };
+      case 'computer':
+        return board(1.95, 1.12, 0.9, 4.7, L ? 4.95 : 5.2, 0.12, 0.14, 0.5);
+      case 'system':
+        // A phone has no room for the whole crowd, so it looks at the part where things happen.
+        return L ? board(1.12, 1.93, 1.25, 1.62, 1.16, 0.12, 0.04, 1.4) : board(1.36, 2.0, 1.25, 0.98, 1.05, 0.05, 0.03, 1.4);
+      case 'processor': {
+        const at = this.cpu.face.localToWorld(L ? v(-0.007, 0.0345, 0.006) : v(-0.0245, 0.0255, 0.005));
+        return { world: 'desk', at, yaw: CASE_TURN + 0.16, pitch: 0.58, w: L ? 0.082 : 0.048, h: L ? 0.05 : 0.066, aperture: 0.75 };
+      }
+      case 'transistor':
+        return { world: 'switch', at: v(0, 0.3, 0), yaw: 0.78, pitch: 0.36, w: 14.5, h: 14.5, aperture: 0.55 };
+      case 'heap': {
+        const [w, h] = this.heap.size(L);
+        return board(1.2, 1.95, 1.35, w + 0.12, h + 0.1, L ? 0.14 : 0.08, L ? 0.2 : 0.1, 1.2);
+      }
+      case 'lens':
+        return L ? board(1.2, 2.03, 1.35, 2.16, 1.64, 0.07, 0.04, 1.2) : board(1.2, 1.96, 1.35, 1.32, 1.5, 0.05, 0.02, 1.2);
+      case 'cells':
+        return { world: 'cells', at: v(0, 8.2, 0), yaw: 0.22, pitch: 0.24, w: 39, h: 25, aperture: 0.6 };
+      case 'pixel': {
+        const p = SCREEN.w / SCREEN.px;
+        return { world: 'desk', at: this.pixel.clone(), yaw: 0.2, pitch: 0.12, w: p * 17, h: p * 13, aperture: 0.5 };
+      }
+    }
+  }
+
+  /** Go to a stop. Returns the length of the flight in seconds. */
+  go(stop: StopId, o: { cut?: boolean; calm?: boolean } = {}): number {
+    this.stop = stop;
+    this.volts = this.fold = undefined;
+    const target = { ...REST, ...STATES[stop] };
+    this.deep = !o.cut && !o.calm && (this.stage.scaleOf < 1e-5);
+    this.from = o.cut || o.calm ? target : { ...this.moves };
+    this.to = target;
+    this.moved = o.cut || o.calm ? 1 : 0;
+    this.moves = { ...this.from };
+    // Aim at things where they will be once they have moved.
+    const keep = this.moves;
+    this.moves = target;
+    this.apply(0);
+    const shot = this.shot();
+    this.moves = keep;
+    this.apply(0);
+    const length = this.stage.go(shot, o.cut ? 0 : 2.6, o.calm);
+    this.flight = Math.max(2.4, length * 0.95);
+    // With reduced motion, each scene opens on its finished state.
+    this.time = o.calm ? 60 : o.cut ? 0 : -length * 0.72;
+    return length;
+  }
+
+  /** Prepare one stop while the visitor is still looking at the desk. */
+  warm(stop: StopId): void {
+    const { stop: was, moves, time } = this;
+    this.stop = stop;
+    this.time = 60;
+    this.moves = { ...REST, ...STATES[stop] };
+    this.apply(0);
+    this.stage.warm(this.shot());
+    Object.assign(this, { stop: was, moves, time });
+    this.apply(0);
+  }
+
+  replay(): void {
+    this.time = 0;
+    this.volts = this.fold = undefined;
+  }
+
+  frame(dt: number): void {
+    this.clock.value += dt;
+    this.time += dt;
+    if (this.moved < 1) {
+      this.moved = Math.min(1, this.moved + dt / this.flight);
+      for (const k of Object.keys(REST) as (keyof Moves)[]) {
+        // Things leave in the first half of the flight and arrive in the second.
+        const out = this.to[k] < this.from[k];
+        const late = k === 'system' || k === 'heap' || k === 'lens' || k === 'rise' ? 0.45 : k === 'turn' ? 0.35 : k === 'lid' ? 0.15 : 0;
+        this.moves[k] = mix(this.from[k], this.to[k], out ? (this.deep ? ramp(this.moved, 0.68, 1) : ramp(this.moved, 0, 0.5)) : ramp(this.moved, late, late + 0.55));
+      }
+    }
+    this.apply(dt);
+    this.stage.still = this.moved >= 1 && (this.time > 15 || ['desk', 'computer', 'pixel', 'return'].includes(this.stop));
+    this.stage.frame(dt, this.clock.value);
+  }
+
+  private apply(dt: number): void {
+    const { moves: m, time: t, stop, pc, room, journey: j } = this;
+    const near = this.stage?.scaleOf ?? 1;
+    this.spin += dt;
+    // Keyboard: the key drops, meets the contact, and is held.
+    const down = stop === 'key' ? ramp(t, 0.6, 2.6) : 0;
+    room.keyboard.pose(j.letter, m.key, down);
+    const seen = stop === 'return' || (stop === 'pixel' && t > 1.2) ? j.capital : '';
+    const cursor = stop === 'desk' || stop === 'return' ? this.clock.value % 1.1 < 0.6 : true;
+    room.monitor.ring.visible = stop === 'pixel' && t > 1.2;
+    const state = seen + cursor;
+    if (state !== this.lit) {
+      this.lit = state;
+      room.monitor.show(seen, cursor);
+    }
+
+    pc.door.rotation.y = -1.95 * m.door;
+    pc.door.visible = !(m.door === 1 && near < 0.004);
+    // The cooler comes straight off, then settles on the desk beside the case.
+    const c = m.cooler, side = ramp(c, 0.3, 1);
+    pc.cooler.position.set(mix(CPU[0], 3.75, side), mix(CPU[1], -1.33, ramp(c, 0.35, 1)), mix(0, 1.9, ramp(c, 0, 0.5)) + 1.6 * side);
+    pc.cooler.rotation.set((-Math.PI / 2) * side, 0, 0.5 * side);
+    for (const f of pc.fans) (f.userData.spin as THREE.Object3D).rotation.z = stop === 'desk' || stop === 'return' ? this.spin * 9 : this.spin * 0.25;
+
+    // How completely the camera has left the desk's scale, for things that should not hang in the way of a dive.
+    const close = clamp((Math.log(3e-5) - Math.log(near)) / (Math.log(3e-5) - Math.log(4e-6)));
+    this.cpu.pose({ lid: m.lid, turn: m.turn, rise: m.rise }, stop === 'processor' ? t : stop === 'transistor' ? 20 : 0, this.landscape, close);
+    this.spark.intensity = mix(0.55, 0.3, theme.t) * m.turn * (1 - 0.88 * close);
+    this.system.pose(m.system, t);
+    this.heap.pose(m.heap, stop === 'heap' ? t : 60, this.landscape);
+    this.lens.pose({ out: m.lens, lift: m.chip, quiet: m.quiet }, stop === 'lens' ? t : 60, this.landscape);
+    // The stick on show is the one from the slot.
+    pc.sticks.forEach((s, i) => (s.group.position.z = 0.06 + (i === j.home.stick ? 0.9 * ramp(m.lens, 0, 0.5) : 0)));
+    pc.sticks[j.home.stick].group.visible = m.lens < 0.5;
+    const usb = stop === 'computer' && t > 0.5, irq = stop === 'system' && t > 1 && t < 9;
+    pc.paths.usb.visible = usb;
+    pc.paths.interrupt.visible = irq;
+    this.pulse(pc.paths.usb, t);
+    this.pulse(pc.paths.interrupt, t);
+
+    // The transistor plays by itself until the visitor takes over: voltage on, voltage off, fold, voltage on.
+    const auto = { volts: SUPPLY * (ramp(t, 1.5, 3) - ramp(t, 5, 6) + ramp(t, 10.5, 12)), fold: ramp(t, 6.2, 9.8) };
+    const want = { volts: this.volts ?? clamp(auto.volts, 0, SUPPLY), fold: this.fold ?? auto.fold };
+    const slide = this.volts === undefined && this.fold === undefined ? 1 : 1 - Math.exp(-dt * 5);
+    this.now.volts += (want.volts - this.now.volts) * slide;
+    this.now.fold += (want.fold - this.now.fold) * slide;
+    if (stop === 'transistor' || near < 1e-3) this.transistor.pose(this.now, dt, 1 - clamp((Math.log(near) - Math.log(4.5e-9)) / Math.log(12)));
+    this.cells.pose(stop === 'cells' ? t : 20);
+  }
+
+  private pulse(path: THREE.Mesh, t: number): void {
+    const m = path.material as THREE.MeshBasicMaterial;
+    m.color.copy(dataColor.value).multiplyScalar(glow.value * (0.45 + 0.4 * Math.sin(t * 5)));
+  }
+
+  /** Names to show at this stop, with where each one points. */
+  labels(): Label[] {
+    const at = this.onBoard.bind(this);
+    if (this.time < -0.2) return [];
+    switch (this.stop) {
+      case 'computer': {
+        const spots: Record<(typeof PARTS)[number]['id'], THREE.Vector3> = {
+          cooler: at(CPU[0], CPU[1] + 0.35, 1.55), memory: at(STICKS[0], STICK.y + 0.6, 0.38), graphics: at(1.0, 1.0, 1.32), drive: at(0.9, 0.265, 0.05),
+          chipset: at(1.95, 0.5, 0.1), power: at(0.62, -0.8, 1.7), fans: at(3.7, 1.55, 1.2),
+        };
+        return PARTS.map((p) => ({ id: p.id, text: p.name, at: spots[p.id] }));
+      }
+      case 'processor':
+        return this.time > 0.6 && this.stage.scaleOf > 1.5e-5 ? BLOCKS.map((b) => ({ id: b.name, text: b.name, at: this.cpu.blockAt(b.name) })) : [];
+      case 'transistor': {
+        const p = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+        const f = this.now.fold;
+        return [
+          { id: 'gate', text: 'Gate', at: p(0, mix(6.2, 7.2, f), 0) }, { id: 'source', text: 'Source', at: p(0, mix(3.8, 6.1, f), -4) },
+          { id: 'drain', text: 'Drain', at: p(0, mix(3.8, 6.1, f), 4) }, { id: 'silicon', text: 'Silicon', at: p(mix(3.6, 0.35, f), mix(-2.4, -3.4, f), 5.2) },
+        ];
+      }
+      case 'pixel':
+        return this.time > 1.4 ? [{ id: 'pixel', text: 'One pixel', at: this.pixel.clone().add(new THREE.Vector3(0, 0.0015, 0)) }] : [];
+      default:
+        return [];
+    }
+  }
+}
