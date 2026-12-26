@@ -68,31 +68,35 @@ export function ringPlane(w: number, h: number, cx: number, cy: number): THREE.B
 /** Bare chip surface: colours that shift with the angle like oil on water, over wiring that never runs out. */
 export function dieMaterial(map: THREE.Texture, regular: number, from: number): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ map, metalness: 0.75, roughness: 0.3, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessMinimum: 260, iridescenceThicknessMaximum: 260, polygonOffset: true, polygonOffsetFactor: -1 });
-  const u = { uBase: uniformPair('#34496e', '#d6c6ac'), uCopper: uniformPair('#e0995c', '#ecb06a'), uDeep: uniformPair('#0d1420', '#8b6f55'), uFrom: { value: from }, uLight: { value: 0 }, uDim: { value: 0 } };
+  const u = { uBase: uniformPair('#34496e', '#d6c6ac'), uCopper: uniformPair('#e0995c', '#ecb06a'), uDeep: uniformPair('#0d1420', '#8b6f55'), uFrom: { value: from }, uLight: { value: 0 }, uDim: { value: 0 }, uPlain: { value: 0 } };
   onTheme((t) => {
     u.uLight.value = mix(0.16, 0.03, t);
+    u.uPlain.value = t;
     u.uDim.value = mix(3.2, regular ? 0.8 : 1.6, t);
   });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 vRel;\nvoid main() { vRel = position.xy;');
     s.fragmentShader = s.fragmentShader
-      .replace('void main() {', `varying vec2 vRel; uniform vec3 uBase, uCopper, uDeep; uniform float uFrom, uLight, uDim; float metalLine; ${CIRCUIT}\nvoid main() {`)
+      .replace('void main() {', `varying vec2 vRel; uniform vec3 uBase, uCopper, uDeep; uniform float uFrom, uLight, uDim, uPlain; float metalLine, plain; ${CIRCUIT}\nvoid main() {`)
       .replace('#include <map_fragment>', `vec3 plan = texture2D(map, vMapUv).rgb;
         float size = max(length(dFdx(vRel)), length(dFdy(vRel)));
         float deep = smoothstep(uFrom, uFrom * .12, size);
-        metalLine = mix(plan.r * .75, circuit(vRel, ${regular.toFixed(1)}), max(deep, .28));
-        diffuseColor.rgb = mix(mix(uBase, uDeep, max(plan.b * (1. - deep), deep * .75)), uCopper, clamp(metalLine, 0., 1.) * mix(.5, .95, deep));
+        // By day the rainbow gives way to copper wiring on the way down, or it would drown the lines in red.
+        plain = uPlain * smoothstep(uFrom * 6., uFrom * 1.5, size);
+        metalLine = mix(plan.r * .75, circuit(vRel, ${regular.toFixed(1)}), max(max(deep, plain), .28));
+        diffuseColor.rgb = mix(mix(uBase, uDeep, max(plan.b * (1. - deep), deep * .75)) * (1. - .55 * plain), uCopper, clamp(metalLine, 0., 1.) * mix(.5, .95, deep));
         // Layers this thin split light into colours that slide as you move, like oil on water.
         vec3 eye = normalize(vViewPosition);
         vec3 film = .5 + .5 * cos(6.2832 * (eye.x * 1.5 + eye.y * 1.1 + plan.b * .22 + vRel.x * 5. + vec3(0., .33, .62)));
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (.35 + 1.5 * film), .62 * (1. - deep));`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (.35 + 1.5 * film), .62 * (1. - max(deep, plain)));`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(roughness, .62, deep);
         ${regular ? 'roughnessFactor = mix(roughnessFactor, .8, smoothstep(8e-4, 1.2e-4, size));' : ''}`)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.iridescence *= 1. - plain;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uCopper * metalLine * (uLight + plain * .12);')
       .replace('#include <opaque_fragment>', `// Close up, a bright reflection would burn out to white. Dim it but keep its colour.
         outgoingLight /= 1. + max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) * uDim * smoothstep(${regular ? '8e-4, 1.2e-4' : '4e-5, 8e-6'}, size);
-#include <opaque_fragment>`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uCopper * metalLine * uLight;');
+#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `die${regular}/${from}`;
   return m;

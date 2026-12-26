@@ -60,7 +60,7 @@ export class Director {
   private flight = 2.4;
   /** Leaving a small world: nothing may close until the camera has climbed out. */
   private deep = false;
-  /** The rest of a journey that goes by way of the open computer. */
+  /** Where a flight that goes by way of another stop ends. */
   private next: StopId | undefined;
   private toScreen;
   private landscape = true;
@@ -189,14 +189,16 @@ export class Director {
   /** Go to a stop. Returns the length of the flight in seconds. */
   go(stop: StopId, o: { cut?: boolean; calm?: boolean } = {}): number {
     // Between the memory chip and the screen the picture travels through the computer, and so does the camera.
-    const detour = !o.cut && !o.calm && [[this.stop, stop], [stop, this.stop]].some(([a, b]) => a === 'pixel' && STATES[b].cooler);
+    const screen = [[this.stop, stop], [stop, this.stop]].some(([a, b]) => a === 'pixel' && STATES[b].cooler);
+    // A transistor can only be reached through an open processor.
+    const via: StopId | undefined = o.cut || o.calm ? undefined : screen ? 'computer' : stop === 'transistor' && this.moves.lid < 1 ? 'processor' : undefined;
     this.left[this.stop] = this.clock.value - this.time;
     this.stop = stop;
     if (stop === 'transistor') this.volts = this.fold = undefined;
-    this.next = detour ? stop : undefined;
-    const length = this.fly(detour ? 'computer' : stop, detour ? 1.7 : 2.6, o);
+    this.next = via && stop;
+    const length = this.fly(via ?? stop, screen ? 1.7 : 2.6, o);
     // With reduced motion, each scene opens on its finished state.
-    this.time = o.calm ? 60 : o.cut ? 0 : detour ? -length - 4 : -length * 0.72;
+    this.time = o.calm ? 60 : o.cut ? 0 : via ? -length - 4 : -length * 0.72;
     return length;
   }
 
