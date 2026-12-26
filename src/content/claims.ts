@@ -93,7 +93,7 @@ export const CLAIMS = {
     sources: [{ name: 'James, Intel’s 10nm platform process', url: 'https://sst.semiconductor-digest.com/chipworks_real_chips_blog/2017/12/18/iedm-2017-intels-10nm-platform-process/' }, { name: 'WikiChip Fuse, Intel’s 10nm', url: 'https://web.archive.org/web/20241015132855/https://fuse.wikichip.org/news/525/iedm-2017-isscc-2018-intels-10nm-switching-to-cobalt-interconnects/3/' }], checked,
   },
   nand: {
-    says: 'A two-input NAND gate takes four transistors, and nine NAND gates add three bits. The model on this site is built and tested this way.',
+    says: 'A two-input NAND gate takes four transistors: two n-type, and two p-type, which turn on only when their input is low. Nine NAND gates add three bits. The model on this site is built and tested this way.',
     sources: [{ name: 'University of Pennsylvania, CIS 2400, transistors', url: 'https://www.engineering.upenn.edu/~cis2400/24fa/slides/lecture08.pdf' }, { name: 'Tutorialspoint, full adder with NAND gates', url: 'https://www.tutorialspoint.com/digital-electronics/full-adder-with-nand-gates.htm' }], checked,
   },
   billions: {

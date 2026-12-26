@@ -141,7 +141,7 @@ export class NotesApp {
     this.cpu.set('sp', STACK_TOP);
     this.run();
     // What the app's other blocks hold. The free gap still has the leftovers of whatever used it last.
-    const contents = ['font=serif;size=212;margin=300;wrap=8;theme=auto', '', 'all-the-way-down.txt', 'an old search', 'opened 22:38;typed 16 letters;saved 22:40;nothing to undo yet'];
+    const contents = ['font=serif;size=212;margin=300;wrap=8;theme=auto', '', 'all-the-way-down.txt', 'an old search', 'opened today;typed 16 letters;saved twice;nothing to undo yet'];
     this.heap.blocks().slice(0, 5).forEach((b, i) => [...contents[i]].forEach((c, k) => this.space.write8(b.at + k, c.charCodeAt(0))));
     for (const c of NOTE) this.press(c.charCodeAt(0));
   }
