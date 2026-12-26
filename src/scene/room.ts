@@ -1,5 +1,6 @@
 /** The desk by the window, with everything on it except the computer. Units are 10 cm; the desk top is y = 0. */
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { letterColor, LETTER, mats, mix, onTheme, printed, uniformPair } from './look';
 import { bake, box, canvas, copies, GREEN, mesh, put, RED, rod, SANS, seeded, SERIF, sheet, tube, type V3 } from './kit';
 import { NOTE } from '../model/app';
@@ -47,20 +48,24 @@ function outside(clock: { value: number }): THREE.ShaderMaterial {
     uniforms: { uDay: { value: 0 }, uTime: clock },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec2 vUv; uniform float uDay, uTime; ${NOISE}
+      float roof(float col, float d){ return .85 - d * .17 - .32 * hash(vec2(col, d)); }
+      /* Everything out there is far out of focus: soft roof lines, and each light a round disc. */
       vec3 city(vec2 p){
         vec3 c = mix(vec3(.05,.045,.06), vec3(.008,.014,.034), smoothstep(-.1, .75, p.y));
         for (int l = 0; l < 3; l++) {
           float d = float(l), s = 3.2 + d * 1.9;
           vec2 q = p * s + d * 17.3;
-          float col = floor(q.x), top = .85 - d * .17 - .32 * hash(vec2(col, d));
-          float wall = smoothstep(.012, -.012, p.y - top) ;
+          float col = floor(q.x), fx = q.x - col;
+          float top = mix(mix(roof(col - 1., d), roof(col, d), smoothstep(-.09, .09, fx)), roof(col + 1., d), smoothstep(.91, 1.09, fx));
+          float wall = smoothstep(.03, -.03, p.y - top);
           c = mix(c, mix(vec3(.012,.016,.028), vec3(.022,.026,.04), d / 2.), wall * .8);
-          vec2 g = vec2(q.x * 4.2, p.y * (15. + d * 7.)), id = floor(g), f = fract(g) - .5;
-          float on = step(.7, hash(id + d * 31.)) * step(p.y, top - .02);
-          float disc = smoothstep(.46, .3, length(f * vec2(1., .92)));
-          float ring = .75 + .5 * smoothstep(.2, .44, length(f));
+          float n = 12. + d * 6.;
+          vec2 g = p * vec2(1.446, 1.) * n + d * 3.7, id = floor(g), f = fract(g) - .5 - (vec2(hash(id + 1.3), hash(id + 6.1)) - .5) * .2;
+          vec2 mid = (id + .5 - d * 3.7) / n / vec2(1.446, 1.);
+          float on = step(.66, hash(id + d * 31.)) * step(mid.y, roof(floor(mid.x * s + d * 17.3), d) - .05);
+          float disc = smoothstep(.38, .31, length(f)), ring = .75 + .4 * smoothstep(.15, .36, length(f));
           vec3 hue = mix(vec3(1., .56, .22), vec3(.6, .76, 1.), step(.76, hash(id * 1.7 + 3.)));
-          c += hue * disc * ring * on * (.12 + .5 * hash(id + 9.)) * (1. - d * .2);
+          c += hue * disc * ring * on * (.1 + .4 * hash(id + 9.)) * (1. - d * .2);
         }
         // Traffic at street level
         for (int i = 0; i < 7; i++) {
@@ -105,7 +110,7 @@ function outside(clock: { value: number }): THREE.ShaderMaterial {
           vec2 g = p * vec2(26., 19.); g.y += uTime * .1 * step(.86, hash(vec2(floor(g.x), 4.))) * 6.;
           vec2 id = floor(g), f = fract(g) - .5 - (vec2(hash(id), hash(id + 5.)) - .5) * .5;
           float r = .1 + .16 * hash(id + 8.), drop = smoothstep(r, r * .55, length(f * vec2(1., .8))) * step(.45, hash(id + 2.));
-          night = city(p + f * drop * .5) * (1. + drop * .5);
+          night = city(p + f * drop * .07) * (1. + drop * .35) + vec3(.012, .017, .026) * drop;
         }
         if (uDay > 0.) day = garden(p);
         gl_FragColor = vec4(mix(night * 1.5, day * 1.25, smoothstep(0., 1., uDay)), 1.);
@@ -115,8 +120,8 @@ function outside(clock: { value: number }): THREE.ShaderMaterial {
   return m;
 }
 
-/** What the notes app draws. Channels: red is the visitor's letter, green is text, blue is the app's frame. */
-function drawNotes(c: CanvasRenderingContext2D, letter: string, cursor: boolean): void {
+/** What the notes app draws. Returns where the letter starts. Channels: red is the visitor's letter, green is text, blue is the app's frame. */
+function drawNotes(c: CanvasRenderingContext2D, letter: string, cursor: boolean): number {
   const { px, py } = SCREEN;
   c.globalCompositeOperation = 'source-over';
   c.fillStyle = '#000';
@@ -135,10 +140,11 @@ function drawNotes(c: CanvasRenderingContext2D, letter: string, cursor: boolean)
   c.font = `500 212px ${SERIF}`;
   const lines = [NOTE.slice(0, 8), NOTE.slice(8)];
   lines.forEach((l, i) => c.fillText(l, 300, 420 + i * 250));
+  const end = 300 + c.measureText(lines[1]).width + 6;
   c.fillStyle = RED;
-  if (letter) c.fillText(letter, 300, 920);
-  const w = letter ? c.measureText(letter).width + 24 : 0;
-  if (cursor) c.fillRect(300 + w, 760, 12, 180);
+  if (letter) c.fillText(letter, end, 670);
+  if (cursor) c.fillRect(end + 14 + (letter ? c.measureText(letter).width : 0), 510, 12, 180);
+  return Math.floor(end);
 }
 
 function screenMaterial(tex: THREE.Texture): THREE.ShaderMaterial {
@@ -183,8 +189,8 @@ function monitor(parent: THREE.Object3D) {
   tex.anisotropy = 8;
   tex.generateMipmaps = true;
   const show = (letter: string, cursor: boolean) => {
-    drawNotes(c, letter, cursor);
     tex.needsUpdate = true;
+    return drawNotes(c, letter, cursor);
   };
   const face = sheet(g, screenMaterial(tex), [0, 0, 0], w, h);
   face.castShadow = face.receiveShadow = false;
@@ -202,8 +208,7 @@ function monitor(parent: THREE.Object3D) {
 
   /** Find a pixel well inside the letter, so the last stop always lands on ink. */
   const pixelOf = (letter: string): THREE.Vector3 => {
-    show(letter, false);
-    const x0 = 290, y0 = 740, W = 260, H = 200;
+    const x0 = show(letter, false) - 10, y0 = 490, W = 260, H = 200;
     const d = c.getImageData(x0, y0, W, H).data;
     let best = [130, 100], score = -1;
     for (let y = 6; y < H - 6; y += 2) for (let x = 6; x < W - 6; x += 2) {
@@ -235,8 +240,13 @@ function capShape(w: number): THREE.BufferGeometry {
     p.setX(i, p.getX(i) - Math.sign(p.getX(i)) * k * 0.022);
     p.setZ(i, p.getZ(i) * (1 - k * 0.24) - k * 0.006);
   }
-  g.computeVertexNormals();
-  return g;
+  // Share corners before working out which way each faces, or every small facet shows.
+  g.deleteAttribute('normal');
+  g.deleteAttribute('uv');
+  const smooth = mergeVertices(g);
+  smooth.computeVertexNormals();
+  smooth.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(smooth.attributes.position.count * 2), 2));
+  return smooth;
 }
 
 const ROWS: [string, number][][] = [
@@ -417,12 +427,15 @@ export function buildRoom(scene: THREE.Scene, clock: { value: number }) {
   const grain = woodGrain(3);
   const desk = printed(grain, { base: ['#2a1c14', '#c89a66'], r: ['#120b07', '#8f5f35'], g: ['#000', '#000'], b: ['#0a0604', '#6d4524'] }, { rough: 0.46, clearcoat: 0.12, clearcoatRoughness: 0.4 });
   box(g, desk, [0, -0.16, -0.1], [15, 0.32, 7.6], 0.05);
+  // Drawers underneath
+  box(g, mats.frame, [0, -4.4, -0.5], [14.4, 8.2, 6], 0.05);
+  for (const x of [-4.75, 0, 4.75]) for (const y of [-1.35, -3.25, -5.6]) box(g, mats.frame, [x, y, 2.54], [4.6, y < -4 ? 2.6 : 1.7, 0.12], 0.03);
   // Wall with the window cut out of it
   const wallZ = -4.6, win = { x0: -7.4, x1: 1.6, y0: 0.9, y1: 7.4 };
-  box(g, mats.wall, [0, (win.y0 - 8) / 2, wallZ], [40, win.y0 + 8, 0.3]);
-  box(g, mats.wall, [0, win.y1 + 4, wallZ], [40, 8, 0.3]);
-  box(g, mats.wall, [(win.x1 + 20) / 2, 4, wallZ], [20 - win.x1, 8, 0.3]);
-  box(g, mats.wall, [(win.x0 - 20) / 2, 4, wallZ], [20 + win.x0, 8, 0.3]);
+  box(g, mats.wall, [0, (win.y0 - 40) / 2, wallZ], [160, win.y0 + 40, 0.3]);
+  box(g, mats.wall, [0, win.y1 + 20, wallZ], [160, 40, 0.3]);
+  box(g, mats.wall, [(win.x1 + 80) / 2, 4, wallZ], [80 - win.x1, 8, 0.3]);
+  box(g, mats.wall, [(win.x0 - 80) / 2, 4, wallZ], [80 + win.x0, 8, 0.3]);
   const mid = (win.x0 + win.x1) / 2, tall = win.y1 - win.y0;
   const frame = put(g, new THREE.Group());
   for (const x of [win.x0, win.x0 + 3, win.x1 - 3, win.x1]) box(frame, mats.frame, [x, win.y0 + tall / 2, wallZ + 0.1], [0.2, tall, 0.34], 0.03);
@@ -441,12 +454,12 @@ export function buildRoom(scene: THREE.Scene, clock: { value: number }) {
     const x = mp.getX(i), h = mp.getY(i), z = mp.getZ(i);
     // Squarer than an egg, narrower at the waist, highest towards the palm.
     const sq = (v: number) => Math.sign(v) * Math.abs(v) ** 0.72;
-    mp.setXYZ(i, sq(x) * (0.3 - 0.03 * Math.cos(z * 2.6)), 0.03 + Math.min(1, h * 1.25) ** 0.6 * (0.3 + 0.08 * z - 0.05 * z * z), sq(z) * 0.56);
+    mp.setXYZ(i, sq(x) * (0.3 - 0.03 * Math.cos(z * 2.6)), 0.03 + Math.min(1, h * 1.25) ** 0.6 * (0.21 + 0.07 * z - 0.05 * z * z), sq(z) * 0.56);
   }
   body.computeVertexNormals();
   mesh(things, body, mats.shell, [1.35, 0, 1.85]);
-  rod(things, mats.plastic, [1.35, 0.27, 1.55], 0.055, 0.04, [0, 0, Math.PI / 2], 24);
-  box(things, mats.mesh, [1.35, 0.288, 1.5], [0.01, 0.04, 0.3], 0, [-0.12, 0, 0]);
+  rod(things, mats.plastic, [1.35, 0.178, 1.55], 0.055, 0.04, [0, 0, Math.PI / 2], 24);
+  box(things, mats.mesh, [1.35, 0.186, 1.5], [0.012, 0.04, 0.4], 0, [-0.2, 0, 0]);
   lamp(things);
   // A shelf above the computer
   const shelf = put(things, new THREE.Group(), [5.4, 6.35, -4.05]);

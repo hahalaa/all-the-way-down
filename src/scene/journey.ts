@@ -1,7 +1,7 @@
 /** The director: puts the worlds together and says what each stop looks like and what moves there. */
 import * as THREE from 'three';
-import { dataColor, glow, mix, theme } from './look';
-import { clamp, ramp } from './kit';
+import { dataColor, glow, mats, mix, signal, theme } from './look';
+import { clamp, ramp, tube, type V3 } from './kit';
 import { Stage, type Free, type Shot, type World } from './stage';
 import { buildComputer, CPU, STICK, STICKS } from './computer';
 import { buildRoom, SCREEN } from './room';
@@ -58,6 +58,9 @@ export class Director {
   private flight = 2.4;
   /** Leaving a small world: nothing may close until the camera has climbed out. */
   private deep = false;
+  /** The rest of a journey that goes by way of the open computer. */
+  private next: StopId | undefined;
+  private toScreen;
   private landscape = true;
   private pixel = new THREE.Vector3();
   private lit: string | undefined;
@@ -70,6 +73,14 @@ export class Director {
     this.pc.group.position.set(3.35, 1.37, -0.9);
     this.pc.group.rotation.y = CASE_TURN;
     scene.add(this.pc.group);
+    // Cables from the back of the case: one to the keyboard, one to the monitor.
+    this.pc.group.updateMatrixWorld();
+    const back = (x: number, y: number, z: number): V3 => this.pc.group.localToWorld(new THREE.Vector3(x, y, z)).toArray();
+    tube(scene, mats.cable, [back(-0.18, 2.6, 0.17), back(-0.5, 2.5, 0.17), back(-0.62, 1, 0.2), back(-0.6, -1.1, 0.3), [2.3, 0.04, -0.6], [1.2, 0.04, 0.2], [-0.2, 0.04, 0.5], [-0.9, 0.05, 0.85], [-1.0, 0.07, 1.2]], 0.028);
+    const video: V3[] = [back(-0.18, 1.1, 0.7), back(-0.55, 1.0, 0.7), back(-0.7, 0, 0.5), back(-0.75, -1.2, 0.1), [1.6, 0.05, -2.3], [0, 0.05, -2.5], [-1.1, 0.3, -2.4], [-1.25, 1.6, -2.2], [-1.3, 2.3, -1.95]];
+    tube(scene, mats.cable, video, 0.036);
+    this.toScreen = tube(scene, signal(dataColor, 0.7), [back(1.6, 1.24, 0.9), back(0.3, 1.24, 0.9), back(-0.1, 1.1, 0.7), ...video], 0.042);
+    this.toScreen.castShadow = this.toScreen.receiveShadow = false;
     this.cpu = buildProcessor(this.pc.inside, CPU);
     this.system = buildSystem(this.pc.inside);
     this.heap = buildHeap(this.pc.inside);
@@ -135,13 +146,13 @@ export class Director {
     return this.pc.inside.localToWorld(new THREE.Vector3(x, y, z));
   }
 
-  private shot(): Shot {
+  private shot(stop = this.stop): Shot {
     const L = this.landscape;
     this.pc.group.updateWorldMatrix(true, true);
     const board = (x: number, y: number, z: number, w: number, h: number, yaw = 0, pitch = 0, aperture = 1): Shot =>
       ({ world: 'desk', at: this.onBoard(x, y, z), yaw: CASE_TURN + yaw, pitch, w, h, aperture });
     const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-    switch (this.stop) {
+    switch (stop) {
       case 'desk':
       case 'return':
         return L ? { world: 'desk', at: v(0.5, 2.25, -0.4), yaw: 0.05, pitch: 0.13, w: 12.7, h: 7.4, aperture: 0.7 }
@@ -151,20 +162,19 @@ export class Director {
       case 'computer':
         return board(1.95, 1.12, 0.9, 4.7, L ? 4.95 : 5.2, 0.12, 0.14, 0.5);
       case 'system':
-        // A phone has no room for the whole crowd, so it looks at the part where things happen.
-        return L ? board(1.12, 1.93, 1.25, 1.62, 1.16, 0.12, 0.04, 1.4) : board(1.36, 2.0, 1.25, 0.98, 1.05, 0.05, 0.03, 1.4);
+        return L ? board(1.12, 1.93, 1.25, 1.62, 1.16, 0.12, 0.04, 1.4) : board(1.12, 1.985, 1.25, 0.74, 0.88, 0.05, 0.03, 1.4);
       case 'processor': {
         const at = this.cpu.face.localToWorld(L ? v(-0.007, 0.0345, 0.006) : v(-0.0245, 0.0255, 0.005));
         return { world: 'desk', at, yaw: CASE_TURN + 0.16, pitch: 0.58, w: L ? 0.082 : 0.048, h: L ? 0.05 : 0.066, aperture: 0.75 };
       }
       case 'transistor':
-        return { world: 'switch', at: v(0, 0.3, 0), yaw: 0.78, pitch: 0.36, w: 14.5, h: 14.5, aperture: 0.55 };
+        return { world: 'switch', at: v(0, 0.3, 0), yaw: 0.78, pitch: 0.36, w: 13, h: 14, aperture: 0.55 };
       case 'heap': {
         const [w, h] = this.heap.size(L);
         return board(1.2, 1.95, 1.35, w + 0.12, h + 0.1, L ? 0.14 : 0.08, L ? 0.2 : 0.1, 1.2);
       }
       case 'lens':
-        return L ? board(1.2, 2.03, 1.35, 2.16, 1.64, 0.07, 0.04, 1.2) : board(1.2, 1.96, 1.35, 1.32, 1.5, 0.05, 0.02, 1.2);
+        return L ? board(1.2, 2.03, 1.35, 2.16, 1.64, 0.07, 0.04, 1.2) : board(1.2, 1.95, 1.35, 1.28, 1.1, 0.05, 0.02, 1.2);
       case 'cells':
         return { world: 'cells', at: v(0, 8.2, 0), yaw: 0.22, pitch: 0.24, w: 39, h: 25, aperture: 0.6 };
       case 'pixel': {
@@ -176,8 +186,18 @@ export class Director {
 
   /** Go to a stop. Returns the length of the flight in seconds. */
   go(stop: StopId, o: { cut?: boolean; calm?: boolean } = {}): number {
+    // Between the memory chip and the screen the picture travels through the computer, and so does the camera.
+    const detour = !o.cut && !o.calm && [[this.stop, stop], [stop, this.stop]].some(([a, b]) => a === 'pixel' && STATES[b].cooler);
     this.stop = stop;
     this.volts = this.fold = undefined;
+    this.next = detour ? stop : undefined;
+    const length = this.fly(detour ? 'computer' : stop, detour ? 1.7 : 2.6, o);
+    // With reduced motion, each scene opens on its finished state.
+    this.time = o.calm ? 60 : o.cut ? 0 : detour ? -length - 4 : -length * 0.72;
+    return length;
+  }
+
+  private fly(stop: StopId, seconds: number, o: { cut?: boolean; calm?: boolean } = {}): number {
     const target = { ...REST, ...STATES[stop] };
     this.deep = !o.cut && !o.calm && (this.stage.scaleOf < 1e-5);
     this.from = o.cut || o.calm ? target : { ...this.moves };
@@ -188,13 +208,11 @@ export class Director {
     const keep = this.moves;
     this.moves = target;
     this.apply(0);
-    const shot = this.shot();
+    const shot = this.shot(stop);
     this.moves = keep;
     this.apply(0);
-    const length = this.stage.go(shot, o.cut ? 0 : 2.6, o.calm);
+    const length = this.stage.go(shot, o.cut ? 0 : seconds, o.calm && !o.cut);
     this.flight = Math.max(2.4, length * 0.95);
-    // With reduced motion, each scene opens on its finished state.
-    this.time = o.calm ? 60 : o.cut ? 0 : -length * 0.72;
     return length;
   }
 
@@ -218,6 +236,10 @@ export class Director {
   frame(dt: number): void {
     this.clock.value += dt;
     this.time += dt;
+    if (this.next && !this.stage.flying) {
+      this.time = -this.fly(this.next, 2) * 0.72;
+      this.next = undefined;
+    }
     if (this.moved < 1) {
       this.moved = Math.min(1, this.moved + dt / this.flight);
       for (const k of Object.keys(REST) as (keyof Moves)[]) {
@@ -239,7 +261,7 @@ export class Director {
     // Keyboard: the key drops, meets the contact, and is held.
     const down = stop === 'key' ? ramp(t, 0.6, 2.6) : 0;
     room.keyboard.pose(j.letter, m.key, down);
-    const seen = stop === 'return' || (stop === 'pixel' && t > 1.2) ? j.capital : '';
+    const seen = stop === 'return' || (stop === 'pixel' && !this.next && t > -2.6) ? j.capital : '';
     const cursor = stop === 'desk' || stop === 'return' ? this.clock.value % 1.1 < 0.6 : true;
     room.monitor.ring.visible = stop === 'pixel' && t > 1.2;
     const state = seen + cursor;
@@ -260,7 +282,7 @@ export class Director {
     const close = clamp((Math.log(3e-5) - Math.log(near)) / (Math.log(3e-5) - Math.log(4e-6)));
     this.cpu.pose({ lid: m.lid, turn: m.turn, rise: m.rise }, stop === 'processor' ? t : stop === 'transistor' ? 20 : 0, this.landscape, close);
     this.spark.intensity = mix(0.55, 0.3, theme.t) * m.turn * (1 - 0.88 * close);
-    this.system.pose(m.system, t);
+    this.system.pose(m.system, t, this.landscape);
     this.heap.pose(m.heap, stop === 'heap' ? t : 60, this.landscape);
     this.lens.pose({ out: m.lens, lift: m.chip, quiet: m.quiet }, stop === 'lens' ? t : 60, this.landscape);
     // The stick on show is the one from the slot.
@@ -269,6 +291,8 @@ export class Director {
     const usb = stop === 'computer' && t > 0.5, irq = stop === 'system' && t > 1 && t < 9;
     pc.paths.usb.visible = usb;
     pc.paths.interrupt.visible = irq;
+    this.toScreen.visible = stop === 'pixel' && t < 0;
+    this.pulse(this.toScreen, t);
     this.pulse(pc.paths.usb, t);
     this.pulse(pc.paths.interrupt, t);
 
@@ -295,7 +319,7 @@ export class Director {
       case 'computer': {
         const spots: Record<(typeof PARTS)[number]['id'], THREE.Vector3> = {
           cooler: at(CPU[0], CPU[1] + 0.35, 1.55), memory: at(STICKS[0], STICK.y + 0.6, 0.38), graphics: at(1.0, 1.0, 1.32), drive: at(0.9, 0.265, 0.05),
-          chipset: at(1.95, 0.5, 0.1), power: at(0.62, -0.8, 1.7), fans: at(3.7, 1.55, 1.2),
+          chipset: at(1.95, 0.5, 0.1), power: at(0.62, -0.8, 1.7), fans: at(3.84, 1.5, 1.4),
         };
         return PARTS.map((p) => ({ id: p.id, text: p.name, at: spots[p.id] }));
       }
@@ -305,8 +329,8 @@ export class Director {
         const p = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
         const f = this.now.fold;
         return [
-          { id: 'gate', text: 'Gate', at: p(0, mix(6.2, 7.2, f), 0) }, { id: 'source', text: 'Source', at: p(0, mix(3.8, 6.1, f), -4) },
-          { id: 'drain', text: 'Drain', at: p(0, mix(3.8, 6.1, f), 4) }, { id: 'silicon', text: 'Silicon', at: p(mix(3.6, 0.35, f), mix(-2.4, -3.4, f), 5.2) },
+          { id: 'gate', text: 'Gate', at: p(mix(-3.9, 0, f), mix(4.3, 7.4, f), 0) }, { id: 'source', text: 'Source', at: p(mix(-2.9, 0, f), mix(2.5, 6.1, f), -2.85) },
+          { id: 'drain', text: 'Drain', at: p(mix(-2.9, 0, f), mix(2.5, 6.1, f), 2.85) }, { id: 'silicon', text: 'Silicon', at: p(mix(3.6, 0.35, f), mix(-2.4, -3.4, f), 3.9) },
         ];
       }
       case 'pixel':

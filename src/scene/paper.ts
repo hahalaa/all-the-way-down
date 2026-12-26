@@ -1,11 +1,11 @@
 /** Things the diagrams are made of: cards with writing on them, tiles that each hold one byte or bit, and threads of light. */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { dataColor, glow, LETTER, letterColor, mats, mix, onTheme, printed, uniformPair } from './look';
+import { dataColor, glow, letterColor, mats, mix, onTheme, printed, uniformPair } from './look';
 import { box, canvas, MONO, put, sheet, type V3 } from './kit';
 
 const CARD_INK = {
-  base: ['#141e2d', '#f6e6c4'], r: [LETTER.night, LETTER.day], g: ['#e4edf8', '#20120a'], b: ['#8fa3bd', '#5d3d20'],
+  base: ['#141e2d', '#f6e6c4'], r: ['#ff7d96', '#5c051a'], g: ['#e4edf8', '#20120a'], b: ['#b6c6da', '#2a1809'],
 } as Record<'base' | 'r' | 'g' | 'b', [string, string]>;
 
 /** A thin card. `draw` gets a canvas measured in the card's own units, with y pointing down from the top left corner. */
@@ -67,14 +67,14 @@ export class Tiles {
     this.state = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
     g.setAttribute('aGlyph', this.glyph);
     g.setAttribute('aState', this.state);
-    const m = new THREE.MeshPhysicalMaterial({ clearcoat: 0.35, clearcoatRoughness: 0.3 });
+    const m = new THREE.MeshPhysicalMaterial({ specularIntensity: 0.25 });
     onTheme((t) => {
       m.color.copy(mats.tile.color);
-      m.roughness = mix(0.34, 0.6, t);
+      m.roughness = mix(0.5, 0.6, t);
     });
     const u = {
       uSheet: { value: glyphSheet() }, uLetter: letterColor, uData: dataColor, uGlow: glow, uSize: { value: new THREE.Vector2(w, h) },
-      uInk: uniformPair('#b9c8da', '#3b271b'), uFaded: uniformPair('#0b1017', '#cdb48a'), uDay: { value: 0 },
+      uInk: uniformPair('#b9c8da', '#3b271b'), uFaded: uniformPair('#0b1017', '#d9c39b'), uDay: { value: 0 },
     };
     onTheme((t) => (u.uDay.value = t));
     m.onBeforeCompile = (s) => {
@@ -93,8 +93,8 @@ export class Tiles {
           hue = mix(uData, uLetter, vS.y);
           diffuseColor.rgb = mix(diffuseColor.rgb, uFaded, vS.z);
           diffuseColor.rgb = mix(diffuseColor.rgb, hue * mix(.16, .92, uDay), vS.x);
-          diffuseColor.rgb = mix(diffuseColor.rgb, mix(mix(uInk, uFaded * 2.6, vS.z * (1. - uDay)), vec3(1., .95, .86), smoothstep(.6, .85, vS.x) * uDay), mark * (1. - vS.z * .45 * uDay));`)
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += (1. - uDay) * (mark * mix(uInk * .5 * (1. - vS.z * .8), hue * uGlow * .9, vS.x) + hue * vS.x * .1);');
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(uInk, vec3(1., .95, .86), smoothstep(.6, .85, vS.x) * uDay), mark * (1. - vS.z * .2));`)
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += (1. - uDay) * (mark * mix(uInk * .5 * (1. - vS.z * .45), hue * uGlow * .9, vS.x) + hue * vS.x * .1);');
     };
     m.customProgramCacheKey = () => 'tiles';
     this.mesh = new THREE.InstancedMesh(g, m, count);

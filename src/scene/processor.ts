@@ -84,7 +84,9 @@ export function dieMaterial(map: THREE.Texture, regular: number, from: number): 
         vec3 eye = normalize(vViewPosition);
         vec3 film = .5 + .5 * cos(6.2832 * (eye.x * 1.5 + eye.y * 1.1 + plan.b * .22 + vRel.x * 5. + vec3(0., .33, .62)));
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (.35 + 1.5 * film), .62 * (1. - deep));`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .62, deep);')
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(roughness, .62, deep);
+        ${regular ? 'roughnessFactor = mix(roughnessFactor, .8, smoothstep(8e-4, 1.2e-4, size));' : ''}`)
+      .replace('#include <opaque_fragment>', `${regular ? 'outgoingLight /= 1. + outgoingLight * 1.6 * smoothstep(8e-4, 1.2e-4, size);' : ''}\n#include <opaque_fragment>`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uCopper * metalLine * uLight;');
   };
   m.customProgramCacheKey = () => `die${regular}/${from}`;
@@ -219,13 +221,13 @@ export function buildProcessor(parent: THREE.Object3D, at: V3) {
         line('This line of code', 0.2, 0.4, 0.2, '#00f', SANS);
         line('letter = letter - 32', 0.2, 0.68, 0.255, '#0f0');
         line('becomes this instruction', 0.2, 1.14, 0.2, '#00f', SANS);
-        line('addi a0, a0, -32', 0.2, 1.45, 0.3, '#f00');
+        line('addi a0, a0, -32', 0.2, 1.45, 0.3, '#0f0');
         line('stored as these 32 bits', 0.2, 1.91, 0.2, '#00f', SANS);
         line(bits.slice(0, 16), 0.2, 2.22, 0.29, '#0f0');
         line(bits.slice(16), 0.2, 2.56, 0.29, '#0f0');
       } else {
         line('letter = letter - 32', 0.2, 0.38, 0.27, '#0f0');
-        line('addi a0, a0, -32', 0.2, 0.83, 0.33, '#f00');
+        line('addi a0, a0, -32', 0.2, 0.83, 0.33, '#0f0');
         line(bits.slice(0, 16), 0.2, 1.2, 0.31, '#0f0');
         line(bits.slice(16), 0.2, 1.54, 0.31, '#0f0');
       }

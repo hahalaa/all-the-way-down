@@ -80,7 +80,7 @@ export class Post {
         // A sample spreads here if it is blurred at least this far, and sharp foregrounds do not smear over it.
         float w = smoothstep(r - .15, r + .05, min(abs(s), s < 0. ? 1. : abs(c) + .02));
         near = max(near, s < 0. ? w * -s : 0.);
-        sum += vec4(min(at.rgb, 12.), 1.) * w;
+        sum += vec4(min(at.rgb, 3.), 1.) * w;
       }
       gl_FragColor = vec4(sum.rgb / sum.a, clamp(max(abs(c) * 3., near * 2.), 0., 1.));
     }`, { tHdr: null, uAspect: 1 });

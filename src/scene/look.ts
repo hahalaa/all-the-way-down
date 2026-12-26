@@ -62,7 +62,8 @@ export const dataColor = uniformPair(DATA.night, DATA.day);
 export const glow = { value: 1 };
 onTheme((t) => (glow.value = mix(3.2, 1.35, t)));
 
-const glass: Extra = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
+// Almost no mirror: otherwise the panes show the hidden lamps that stand in for the light strip.
+const glass: Extra = { transparent: true, depthWrite: false, side: THREE.DoubleSide, specularIntensity: 0.03 };
 
 export const mats = {
   // Room
@@ -135,7 +136,8 @@ export function printed(
     Object.assign(s.uniforms, u);
     s.fragmentShader = s.fragmentShader
       .replace('void main() {', 'uniform vec3 uBase,uR,uG,uB; uniform float uLit; vec4 ink;\nvoid main() {')
-      .replace('#include <map_fragment>', `ink = texture2D(map, vMapUv);
+      .replace('#include <map_fragment>', `// Where ink glows, faint ink is made fainter still, so a band behind a word stays darker than the word.
+        ink = pow(texture2D(map, vMapUv), vec4(1. + uLit * 2.2));
         diffuseColor.rgb *= mix(mix(mix(uBase, uB, ink.b), uR, ink.r), uG, ink.g);`)
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor = max(metalness, max(ink.g * ${metalG.toFixed(2)}, ink.r * ${metalR.toFixed(2)}));
         roughnessFactor = mix(roughnessFactor, 0.3, ink.g * ${metalG.toFixed(2)});`)

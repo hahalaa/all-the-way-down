@@ -8,7 +8,7 @@ import { box, clamp, copies, put, ramp, seeded, unitBox, type Spot, type V3 } fr
 import { conduction, SUPPLY } from '../model/logic';
 import type { World } from './stage';
 
-const TOP = 0.35, SIDE = 4.6, GATE = 0.95, REACH = 5.2;
+const TOP = 0.35, SIDE = 4.6, GATE = 0.95, REACH = 3.9;
 const UNFOLDED = 2 * (TOP + SIDE);
 
 /** Follow the silicon surface: `u` runs across it, `fold` goes from flat (0) to wrapped (1). Returns position and outward normal. */
@@ -128,8 +128,8 @@ export function buildTransistor(clock: { value: number }): World & {
   };
   const silicon = paint('#3a5678', '#a9b795', 0.22, 0.1, { clearcoat: 0.7, clearcoatRoughness: 0.15 });
   const doped = paint('#6a8fb8', '#cf8f4a', 0.3, 0.1, { clearcoat: 0.6, clearcoatRoughness: 0.2 });
-  const oxide = paint('#d8ecff', '#fff0cf', 0.08, 0, { transparent: true, opacity: 0.55, side: THREE.DoubleSide });
-  const metal = paint('#b8693a', '#b9723c', 0.28, 1, { side: THREE.DoubleSide });
+  const oxide = paint('#d8ecff', '#fff0cf', 0.08, 0, { transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide });
+  const metal = paint('#8c9bb0', '#b9a98c', 0.3, 0.8, { side: THREE.DoubleSide });
   const contact = paint('#93a4b8', '#d9c7a8', 0.42, 0.75);
   const wire = paint('#a85f36', '#c98553', 0.32, 1);
   const glassy = paint('#16202e', '#d9bd92', 0.55, 0.05);
@@ -138,7 +138,7 @@ export function buildTransistor(clock: { value: number }): World & {
   metal.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uHot: hot, uLetter: letterColor, uGlow: glow });
     s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uHot, uGlow; uniform vec3 uLetter;\nvoid main() {')
-      .replace('#include <emissivemap_fragment>', 'diffuseColor.rgb = mix(diffuseColor.rgb, uLetter, uHot * .75); totalEmissiveRadiance += uLetter * uHot * uGlow * .1;');
+      .replace('#include <emissivemap_fragment>', 'diffuseColor.rgb = mix(diffuseColor.rgb, uLetter, uHot); metalnessFactor *= 1. - uHot; totalEmissiveRadiance += uLetter * uHot * uGlow * .1;');
   };
 
   // --- The transistor
@@ -147,10 +147,16 @@ export function buildTransistor(clock: { value: number }): World & {
   const source = new Skin(one, doped, -0.02, 0.05, -REACH, -GATE - 0.25), drain = new Skin(one, doped, -0.02, 0.05, GATE + 0.25, REACH);
   const insulator = new Skin(one, oxide, 0.02, 0.2, -GATE, GATE);
   const gate = new Skin(one, metal, 0.21, 1.25, -GATE, GATE);
+  // The path the electrons make: nothing while the gate is off, a glowing sheet under it when it is on.
+  const path = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  onTheme((t) => path.color.copy(dataColor.value).multiplyScalar(mix(1.5, 2.6, t)));
+  const channel = new Skin(one, path, 0, 0.03, -GATE - 0.25, GATE + 0.25);
+  channel.mesh.castShadow = false;
+  channel.mesh.renderOrder = 2;
   const floor = box(one, glassy, [0, -SIDE - 0.52, 0], [600, 1, 600]);
   floor.castShadow = false;
   // Metal plugs that bring current in and carry it away, and the wire that sets the gate's voltage.
-  const plugs = [-1, 1].map((s) => box(one, contact, [0, 3.1, s * (GATE + 2.9)], [2.4, 6, 1.5], 0.12));
+  const plugs = [-1, 1].map((s) => box(one, contact, [0, 3.1, s * (GATE + 1.9)], [2.4, 6, 1.4], 0.12));
   const gateWire = box(one, metal, [0, 4.3, 0], [1.2, 6.2, 1.2], 0.12);
 
   // --- Its neighbours: the same thing again, out to the horizon
@@ -240,33 +246,43 @@ export function buildTransistor(clock: { value: number }): World & {
     insulator.shape(fold);
     gate.shape(fold);
     const on = conduction(c.volts);
+    channel.shape(fold);
+    path.opacity = 0.85 * on;
     hot.value = ramp(c.volts, 0.05, SUPPLY);
     // Neighbours stay low until the transistor is folded and the camera draws back.
     crowd.visible = close < 0.98;
     crowd.scale.y = Math.max(0.001, 1 - close);
     crowd.position.y = -SIDE * close;
-    for (const p of plugs) p.scale.y = mix(0.62, 1, fold);
-    for (const p of plugs) p.position.y = mix(1.9, 3.1, fold);
-    gateWire.position.y = mix(3.2, 4.3, fold);
+    // While it lies flat, the contacts stand at the far side so nothing hides the strip.
+    for (const p of plugs) {
+      p.scale.y = mix(0.4, 1, fold);
+      p.position.x = mix(-2.9, 0, fold);
+      p.position.y = mix(1.3, 3.1, fold);
+    }
+    gateWire.scale.y = mix(0.5, 1, fold);
+    gateWire.position.x = mix(-3.9, 0, fold);
+    gateWire.position.y = mix(2.75, 4.3, fold);
 
     const step = Math.min(dt, 0.04);
     electrons.forEach((e, i) => {
-      // Heat keeps every electron jittering, whatever the voltage. The drift from source to drain is small beside it.
+      // Heat keeps every electron jittering, whatever the voltage. Under the gate the drift is about 80 nm in a picosecond.
       e.vu += (Math.random() - 0.5) * 90 * step - e.vu * 6 * step;
       e.vz += (Math.random() - 0.5) * 90 * step - e.vz * 6 * step;
       e.u += e.vu * step * 1.4;
       const inside = Math.abs(e.z) < GATE;
       const free = e.rank < on;
-      let z = e.z + (e.vz * 1.2 + (free ? 2.6 * on : 0)) * step;
-      if (!free && Math.abs(z) < GATE) z = inside ? z + Math.sign(z || 1) * step * 6 : Math.sign(e.z) * GATE;
+      let z = e.z + (e.vz * 1.2 + (free ? (inside ? 8 : 4) * on : 0)) * step;
+      if (!free && Math.abs(z) < GATE) {
+        z = inside ? z + Math.sign(z || 1) * step * 8 : e.z;
+        e.vz = Math.abs(e.vz) * Math.sign(z);
+      }
       if (z > REACH) z = free ? -REACH + r2() * 0.4 : REACH - 0.02;
       if (z < -REACH) z = -REACH + 0.02;
       e.z = z;
       const edge = UNFOLDED / 2 - 0.06;
       e.u = clamp(e.u, -edge, edge);
       const channel = Math.abs(e.z) < GATE;
-      // The gate's field pulls the channel's electrons up against the insulator.
-      const [x, yy] = surface(e.u, fold, channel ? -0.03 : 0.07 + e.deep * 0.05);
+      const [x, yy] = surface(e.u, fold, 0.12 + e.deep * 0.05);
       spots.set([x, yy, e.z], i * 3);
       kinds[i] = channel ? 1 : 0;
     });
@@ -275,7 +291,7 @@ export function buildTransistor(clock: { value: number }): World & {
 
   // The gate is see-through enough to watch the channel fill.
   metal.transparent = true;
-  metal.opacity = 0.42;
+  metal.opacity = 0.3;
   metal.depthWrite = false;
   gateWire.material = Object.assign(metal.clone(), { transparent: false, opacity: 1, depthWrite: true, color: metal.color, onBeforeCompile: metal.onBeforeCompile });
 

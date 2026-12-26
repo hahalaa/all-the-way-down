@@ -63,19 +63,20 @@ export function buildSystem(parent: THREE.Object3D) {
     snap();
   }
   const PITCH = SLIP.h + 0.013, COL = SLIP.w + 0.025;
-  const place = (step: number, name: string): V3 => {
+  // A phone has no room for the whole crowd: two columns, the first few sleepers, and a count of the rest.
+  const SEATS = 5, asleep = steps[0].programs.filter((x) => x.state === 'waiting').map((x) => x.name);
+  const place = (step: number, name: string, wide: boolean): V3 => {
     const s = steps[step];
     const p = s.programs.find((x) => x.name === name)!;
-    if (p.state === 'running') return [COL * 1.62, 0.32 - p.core * PITCH * 1.25, 0];
-    if (p.state === 'ready') return [COL * 0.52, 0.32 - s.ready.indexOf(name) * PITCH, 0];
+    if (p.state === 'running') return wide ? [COL * 1.62, 0.32 - p.core * PITCH * 1.25, 0] : [COL * 0.52, 0.32 - p.core * PITCH, 0];
+    if (p.state === 'ready') return [COL * 0.52, (wide ? 0.32 : -0.15) - s.ready.indexOf(name) * PITCH, 0];
     // Sleeping programs keep the seat they had at the start.
-    const i = steps[0].programs.filter((x) => x.state === 'waiting').findIndex((x) => x.name === name);
-    return [-COL * 1.62 + (i % 2) * COL, 0.32 - Math.floor(i / 2) * PITCH, 0];
+    const i = asleep.indexOf(name);
+    return wide ? [-COL * 1.62 + (i % 2) * COL, 0.32 - Math.floor(i / 2) * PITCH, 0] : [-COL * 0.52, 0.32 - i * PITCH, 0];
   };
 
-  const titles = ([['Waiting', -COL * 1.62], ['Ready', COL * 0.52], ['On a core', COL * 1.62]] as const).map(([text, x]) => {
+  const titles = ['Waiting', 'Ready', 'On a core', `and ${asleep.length - SEATS} more`].map((text) => {
     const k = new Card(g, SLIP.w, 0.07, 900, (c) => write(c, text, 0.022, 0.05, 0.05, QUIET));
-    k.group.position.set(x, 0.42, 0);
     return k;
   });
   let note: Card | undefined;
@@ -89,9 +90,13 @@ export function buildSystem(parent: THREE.Object3D) {
       });
     },
     /** What each moment looks like, in seconds since arriving. */
-    pose(show: number, t: number) {
+    pose(show: number, t: number, wide: boolean) {
       g.visible = show > 0.001;
       if (!g.visible) return;
+      titles[0].group.position.set(-COL * (wide ? 1.62 : 0.52), 0.42, 0);
+      titles[1].group.position.set(COL * 0.52, wide ? 0.42 : -0.05, 0);
+      titles[2].group.position.set(COL * (wide ? 1.62 : 0.52), 0.42, 0);
+      titles[3].group.position.set(-COL * 0.52, 0.32 - SEATS * PITCH, 0);
       const irq = ramp(t, 2.4, 3.0), done = ramp(t, 7.6, 8.2);
       const woke = ramp(t, 5.4, 6.4), run = ramp(t, 8.0, 9.0);
       names.forEach((n, i) => {
@@ -101,22 +106,29 @@ export function buildSystem(parent: THREE.Object3D) {
         if (i === N - 1) {
           // The operating system borrows core 1 while it deals with the key.
           o.visible = irq > 0 && done < 1;
-          o.position.set(COL * 1.62, 0.32 + (1 - irq) * 0.25 + done * 0.25, 0.05 + 0.1 * (1 - irq + done));
+          const away = 1 - irq + done;
+          o.scale.setScalar(Math.max(0.001, enter * (1 - away)));
+          o.position.set(COL * (wide ? 1.62 : 0.52) + 0.2 * away, 0.32, 0.05 + 0.1 * away);
           return;
         }
-        const a = place(0, n), b = place(1, n), c = place(2, n);
+        o.visible = wide || asleep.indexOf(n) < SEATS;
+        const a = place(0, n, wide), b = place(1, n, wide), c = place(2, n, wide);
         o.position.set(mix(mix(a[0], b[0], woke), c[0], run), mix(mix(a[1], b[1], woke), c[1], run), 0);
         const moving = Math.sin(woke * Math.PI) + Math.sin(run * Math.PI);
-        if (i === 0 || c[0] !== b[0]) o.position.z = 0.09 * moving;
+        if (i === 0 || c[1] !== b[1] || c[0] !== b[0]) {
+          // Two programs swap places, so they pass on either side of each other.
+          const side = (i === 0 ? 1 : -1) * Math.sin(run * Math.PI);
+          o.position.z = 0.09 * moving + 0.03 * side;
+          o.position[wide ? 'y' : 'x'] += (wide ? 0.05 : -0.18) * side;
+        }
         // Programs that are asleep sit further back.
-        const asleep = steps[0].programs[i].state === 'waiting' && !(i === 0 && t > 5.4);
-        o.position.z -= asleep ? 0.035 : 0;
+        o.position.z -= asleep.includes(n) && !(i === 0 && t > 5.4) ? 0.035 : 0;
       });
-      for (const k of titles) k.group.scale.setScalar(Math.max(0.001, ramp(show, 0.3, 0.9)));
+      titles.forEach((k, i) => k.group.scale.setScalar(Math.max(0.001, i === 3 && wide ? 0 : ramp(show, 0.3, 0.9))));
       if (note) {
         const n = ramp(t, 3.6, 4.4) * ramp(show, 0.5, 1);
         note.group.scale.setScalar(Math.max(0.001, n));
-        note.group.position.set(COL * 1.07, -0.24, 0.06);
+        note.group.position.set(wide ? COL * 1.07 : 0, wide ? -0.24 : -0.3, 0.06);
       }
     },
   };
@@ -124,7 +136,7 @@ export function buildSystem(parent: THREE.Object3D) {
 
 // ---------------------------------------------------------------- The heap
 
-const HEADER = 16;
+const HEADER = 16, SKIP = 4;
 const T = 0.0575;
 
 export function buildHeap(parent: THREE.Object3D) {
@@ -137,18 +149,19 @@ export function buildHeap(parent: THREE.Object3D) {
   const base = REGIONS.find((r) => r.name === 'heap')!.from;
 
   const spot = (offset: number): V3 => {
-    const line = Math.floor(offset / 16), second = wide && line >= 11;
+    // A phone leaves out the first block, so the rest can be larger.
+    const line = Math.floor(offset / 16) - (wide ? 0 : SKIP), second = wide && line >= 11;
     const x = ((offset % 16) - 7.5) * T + (wide ? (second ? 1 : -1) * (8 * T + 0.03) : 0);
-    return [x, (((wide ? 11 : 20) - 1) / 2 - (second ? line - 11 : line)) * T * 1.24, 0];
+    return [x, (((wide ? 11 : 20 - SKIP) - 1) / 2 - (second ? line - 11 : line)) * T * 1.24, 0];
   };
   const names = ['settings', 'your note', 'file name', 'free', 'history', 'new block', 'free'];
-  const label = (key: string, at: number, text: string, accent: boolean, size: number) => {
+  const label = (key: string, at: number, text: string, size: number) => {
     const id = `${key}/${wide}`;
     let k = labels.get(id);
     if (!k) {
       k = new Card(g, T * 15.9, T * 1.0, 1100, (c) => {
-        write(c, text.split('|')[0], 0.014, T * 0.76, T * 0.78, accent ? ACCENT : TEXT);
-        write(c, text.split('|')[1], T * 15.6, T * 0.74, T * 0.64, QUIET, SANS, 'right');
+        write(c, text.split('|')[0], 0.014, T * 0.78, T * 0.86);
+        write(c, text.split('|')[1], T * 15.6, T * 0.78, T * 0.82, QUIET, SANS, 'right');
       });
       labels.set(id, k);
     }
@@ -159,7 +172,7 @@ export function buildHeap(parent: THREE.Object3D) {
 
   return {
     group: g,
-    size: (landscape: boolean): [number, number] => (landscape ? [32 * T + 0.12, 11 * T * 1.24 + 0.05] : [16 * T + 0.06, 20 * T * 1.24 + 0.05]),
+    size: (landscape: boolean): [number, number] => (landscape ? [32 * T + 0.12, 11 * T * 1.24 + 0.05] : [16 * T + 0.06, (20 - SKIP) * T * 1.24 + 0.05]),
     prepare(journey: Journey) {
       j = journey;
       for (const k of labels.values()) k.remove();
@@ -179,15 +192,15 @@ export function buildHeap(parent: THREE.Object3D) {
       const after = j.blocks.after;
       after.forEach((b, i) => {
         const isOld = b.at === j!.oldNote, isNew = b.at === j!.newNote, gap = j!.passed.some((p) => p.at === b.at);
-        const enter = ramp(show, 0.2 + i * 0.05, 0.7 + i * 0.05);
+        const enter = wide || i ? ramp(show, 0.2 + i * 0.05, 0.7 + i * 0.05) : 0;
         const was = isNew || i === after.length - 1;
         const free = (text: string) => `${text}|${b.size} bytes`;
         for (const k of ['a', 'b']) labels.get(`${i}${k}/${wide}`)?.group.scale.setScalar(0.001);
-        if (isOld) label(`${i}${freed > 0.5 ? 'b' : 'a'}`, b.at, freed > 0.5 ? free('free again') : `${names[i]}|full: 16 of 16`, freed <= 0.5, enter);
-        else if (isNew) label(`${i}${found > 0.5 ? 'b' : 'a'}`, b.at, found > 0.5 ? free(names[i]) : 'free|plenty of room', found > 0.5, enter);
-        else if (gap) label(`${i}${look > 0.5 ? 'b' : 'a'}`, b.at, look > 0.5 ? 'too small|16 bytes, 32 needed' : free('free'), false, enter);
-        else if (i < after.length - 1) label(`${i}a`, b.at, free(names[i]), false, enter);
-        else label(`${i}${found > 0.5 ? 'b' : 'a'}`, b.at, 'free|the rest', false, enter * found);
+        if (isOld) label(`${i}${freed > 0.5 ? 'b' : 'a'}`, b.at, freed > 0.5 ? free('free again') : `${names[i]}|full: 16 of 16`, enter);
+        else if (isNew) label(`${i}${found > 0.5 ? 'b' : 'a'}`, b.at, found > 0.5 ? free(names[i]) : 'free|plenty of room', enter);
+        else if (gap) label(`${i}${look > 0.5 ? 'b' : 'a'}`, b.at, look > 0.5 ? 'too small|16 bytes, 32 needed' : free('free'), enter);
+        else if (i < after.length - 1) label(`${i}a`, b.at, free(names[i]), enter);
+        else label(`${i}${found > 0.5 ? 'b' : 'a'}`, b.at, 'free|the rest', enter * found);
         for (let n = 0; n < b.size; n++) {
           const o = b.at - base + n;
           if (o >= cells) break;
@@ -229,7 +242,7 @@ export function buildHeap(parent: THREE.Object3D) {
 
 // ---------------------------------------------------------------- The Software Lens
 
-const hex = (v: number, n = 0) => v.toString(16).toUpperCase().padStart(n, '0');
+const hex = (v: number) => `0x${v.toString(16).toUpperCase()}`;
 
 /** A dynamic memory chip opened up: its lid slides away and the silicon underneath waits to be entered. */
 function openChip(stick: THREE.Group, chip: THREE.Mesh) {
@@ -289,9 +302,9 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
       // Read it downwards: code and the program's own view, then the page table, then the real stick.
       const code = new Card(g, 1.0, 0.7, D, (c) => {
         write(c, 'The code', 0.04, 0.07, 0.056, QUIET);
-        c.fillStyle = 'rgba(255,0,0,.15)';
+        c.fillStyle = 'rgba(255,0,0,.2)';
         c.fillRect(0, 0.138 + 8 * 0.0575 - 0.04, 1.0, 0.056);
-        CODE.forEach((l, i) => write(c, l, 0.04, 0.138 + i * 0.0575, 0.0405, i === 8 ? ACCENT : TEXT, MONO));
+        CODE.forEach((l, i) => write(c, l, 0.04, 0.138 + i * 0.0575, 0.0405, TEXT, MONO));
       });
       code.group.position.set(-0.52, 0.5, 0);
       const view = new Card(g, 0.98, 0.7, D, (c) => {
@@ -304,13 +317,13 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
             write(c, 'nothing here', 0.49, y + 0.045, 0.04, QUIET, SANS, 'center');
             continue;
           }
-          c.fillStyle = n === 'heap' ? 'rgba(255,0,0,.13)' : 'rgba(0,0,255,.2)';
+          c.fillStyle = n === 'heap' ? 'rgba(255,0,0,.17)' : 'rgba(0,0,255,.12)';
           c.fillRect(0.04, y, 0.9, h);
           write(c, n, 0.065, y + 0.052, 0.052);
           write(c, a, 0.92, y + 0.05, 0.04, QUIET, MONO, 'right');
         }
-        [...j!.text].forEach((ch, i) => write(c, ch, 0.09 + i * 0.049, 0.385, i === 16 ? 0.066 : 0.046, i === 16 ? ACCENT : TEXT, MONO, 'center'));
-        write(c, `address 0x${hex(j!.va)}`, 0.04, 0.662, 0.044, ACCENT, MONO);
+        [...j!.text].forEach((ch, i) => write(c, ch, 0.09 + i * 0.049, 0.385, i === 16 ? 0.066 : 0.046, TEXT, MONO, 'center'));
+        write(c, `address ${hex(j!.va)}`, 0.04, 0.662, 0.044, ACCENT, MONO);
       });
       view.group.position.set(0.51, 0.5, 0);
       const table = new Card(g, 1.36, 0.36, D, (c) => {
@@ -318,52 +331,49 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
         write(c, 'the program says', 0.42, 0.07, 0.046, QUIET);
         write(c, 'it is really at', 1.32, 0.07, 0.046, QUIET, SANS, 'right');
         const y = 0.158;
-        c.fillStyle = 'rgba(255,0,0,.15)';
+        c.fillStyle = 'rgba(255,0,0,.2)';
         c.fillRect(0.02, y - 0.055, 1.32, 0.076);
         write(c, 'heap page', 0.04, y, 0.05, TEXT);
-        write(c, hex(page), 0.42, y, 0.05, ACCENT, MONO);
-        write(c, hex(frameNo), 1.32, y, 0.05, ACCENT, MONO, 'right');
+        write(c, hex(page), 0.42, y, 0.05, TEXT, MONO);
+        write(c, hex(frameNo), 1.32, y, 0.05, TEXT, MONO, 'right');
         write(c, 'code page', 0.04, y + 0.075, 0.044, QUIET);
         write(c, hex(REGIONS[0].from / 4096), 0.42, y + 0.075, 0.042, QUIET, MONO);
         write(c, hex(frames[0]), 1.32, y + 0.075, 0.042, QUIET, MONO, 'right');
         write(c, 'the letter', 0.04, y + 0.155, 0.05, TEXT);
-        write(c, `0x${hex(j!.va)}`, 0.42, y + 0.155, 0.05, ACCENT, MONO);
-        write(c, `0x${hex(j!.pa)}`, 1.32, y + 0.155, 0.05, ACCENT, MONO, 'right');
+        write(c, hex(j!.va), 0.42, y + 0.155, 0.05, ACCENT, MONO);
+        write(c, hex(j!.pa), 1.32, y + 0.155, 0.05, ACCENT, MONO, 'right');
       });
       table.group.position.set(0, -0.07, 0);
       cards.push(code, view, table);
       stage.position.set(0, -0.52, 0.02);
       stage.scale.setScalar(1.36);
-      lead.push(code.point(0.62, 0.588), code.point(0.985, 0.588), code.point(1.02, 0.5), view.point(0.03, 0.328), view.point(0.8, 0.322), view.point(0.876, 0.342),
-        view.point(0.955, 0.41), view.point(1.0, 0.56), view.point(0.98, 0.74), table.point(1.41, 0.1), table.point(1.335, 0.146), table.point(1.4, 0.2), table.point(1.335, 0.3), table.point(1.22, 0.352));
+      lead.push(code.point(0.62, 0.588), code.point(0.985, 0.588), code.point(1.02, 0.5), view.point(0.0, 0.452), view.point(0.09, 0.424), view.point(0.82, 0.424), view.point(0.91, 0.412),
+        view.point(0.965, 0.45), view.point(1.0, 0.56), view.point(0.98, 0.74), table.point(1.41, 0.1), table.point(1.335, 0.146), table.point(1.4, 0.2), table.point(1.385, 0.32), table.point(1.26, 0.385));
     } else {
-      const code = new Card(g, 1.2, 0.2, D, (c) => {
-        write(c, 'The code', 0.04, 0.068, 0.054, QUIET);
-        write(c, CODE[8], 0.04, 0.152, 0.062, ACCENT, MONO);
+      const code = new Card(g, 1.2, 0.13, D, (c) => {
+        write(c, CODE[8], 0.04, 0.088, 0.064, TEXT, MONO);
+        write(c, 'the code', 1.16, 0.086, 0.052, QUIET, SANS, 'right');
       });
-      code.group.position.set(0, 0.62, 0);
-      const view = new Card(g, 1.2, 0.36, D, (c) => {
-        write(c, "The program's view of memory", 0.04, 0.066, 0.054, QUIET);
-        const parts: [string, number, number][] = [['code', 0.04, 0.17], ['data', 0.22, 0.17], ['heap', 0.4, 0.44], ['stack', 0.96, 0.2]];
-        for (const [n, x, w] of parts) {
-          c.fillStyle = n === 'heap' ? 'rgba(255,0,0,.16)' : 'rgba(0,0,255,.22)';
-          c.fillRect(x, 0.098, w, 0.088);
-          write(c, n, x + w / 2, 0.158, 0.052, TEXT, SANS, 'center');
-        }
-        [...j!.text].forEach((ch, i) => write(c, ch, 0.075 + i * 0.045, 0.255, i === 16 ? 0.062 : 0.046, i === 16 ? ACCENT : TEXT, MONO, 'center'));
-        write(c, `address 0x${hex(j!.va)}`, 0.04, 0.332, 0.05, ACCENT, MONO);
+      code.group.position.set(0, 0.455, 0);
+      const view = new Card(g, 1.2, 0.3, D, (c) => {
+        write(c, "The program's view of memory", 0.04, 0.06, 0.052, QUIET);
+        c.fillStyle = 'rgba(255,0,0,.17)';
+        c.fillRect(0.04, 0.085, 1.12, 0.105);
+        write(c, 'heap', 0.06, 0.155, 0.054);
+        [...j!.text].forEach((ch, i) => write(c, ch, 0.23 + i * 0.053, 0.157, i === 16 ? 0.072 : 0.056, TEXT, MONO, 'center'));
+        write(c, `address ${hex(j!.va)}`, 0.04, 0.262, 0.058, ACCENT, MONO);
       });
-      view.group.position.set(0, 0.315, 0);
-      const table = new Card(g, 1.2, 0.27, D, (c) => {
-        write(c, 'The page table', 0.04, 0.066, 0.054, QUIET);
-        write(c, `heap page ${hex(page)} is really ${hex(frameNo)}`, 0.04, 0.142, 0.054, TEXT);
-        write(c, `0x${hex(j!.pa)}`, 0.04, 0.226, 0.062, ACCENT, MONO);
+      view.group.position.set(0, 0.21, 0);
+      const table = new Card(g, 1.2, 0.23, D, (c) => {
+        write(c, 'The page table', 0.04, 0.06, 0.052, QUIET);
+        write(c, `page ${hex(page)} is really ${hex(frameNo)}`, 0.04, 0.128, 0.056, TEXT);
+        write(c, hex(j!.pa), 0.04, 0.2, 0.06, ACCENT, MONO);
       });
-      table.group.position.set(0, -0.025, 0);
+      table.group.position.set(0, -0.085, 0);
       cards.push(code, view, table);
-      stage.position.set(0, -0.42, 0.02);
+      stage.position.set(0, -0.385, 0.02);
       stage.scale.setScalar(0.9);
-      lead.push(code.point(1.02, 0.135), code.point(1.13, 0.17), view.point(1.16, 0.12), view.point(0.86, 0.236), view.point(1.1, 0.27), view.point(1.18, 0.34), table.point(1.17, 0.1), table.point(0.75, 0.205), table.point(0.7, 0.25));
+      lead.push(code.point(0.86, 0.105), code.point(1.12, 0.11), view.point(1.18, 0.06), view.point(1.14, 0.135), view.point(1.17, 0.23), table.point(1.17, 0.08), table.point(1.0, 0.178), table.point(0.66, 0.196), table.point(0.52, 0.25));
     }
     // On to the real chip.
     stage.updateMatrix();
