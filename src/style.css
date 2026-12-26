@@ -1,0 +1,117 @@
+:root {
+  --serif: Alegreya, Georgia, serif;
+  --sans: "Alegreya Sans", "Gill Sans", sans-serif;
+  --mono: "Sometype Mono", ui-monospace, monospace;
+}
+[data-theme="night"] {
+  color-scheme: dark;
+  --back: #060a12; --plate: #0e1724; --ink: #e8eef6; --quiet: #a7b7ca; --line: #33445a; --mark: #7d92ad; --letter: #ff6a87; --key: #1a2636; --press: #ff3d63; --on-press: #1c0309;
+}
+[data-theme="afternoon"] {
+  color-scheme: light;
+  --back: #c79a62; --plate: #f3e2bf; --ink: #33211a; --quiet: #66482f; --line: #c4a273; --mark: #fff0d2; --letter: #a30e34; --key: #e6cfa3; --press: #b01039; --on-press: #fff3df;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--back); color: var(--ink); }
+body { font: 500 17px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; opacity: 0; transition: opacity 1.1s; }
+#view.ready { opacity: 1; }
+#view:active { cursor: grabbing; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--letter); outline-offset: 2px; }
+:is(h1, h2):focus { outline: none; }
+
+header { position: fixed; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 22px 40px; pointer-events: none; }
+header > * { pointer-events: auto; background: var(--plate); padding: 7px 14px; margin: 0; }
+#name { font: 500 19px/1.3 var(--serif); }
+[data-stop="desk"] #name { visibility: hidden; }
+#theme { min-height: 40px; }
+#theme:hover, .go:hover, .plain:hover { color: var(--letter); }
+
+/* The caption is the printed label beside a museum exhibit: solid paper, square corners, nothing floating. */
+#caption { position: fixed; left: 40px; bottom: 40px; width: 392px; max-height: calc(100% - 130px); overflow-y: auto; background: var(--plate); padding: 26px 28px 22px; }
+#caption h1, #caption h2 { font: 500 35px/1.08 var(--serif); margin: 0 0 14px; letter-spacing: -.005em; text-wrap: balance; }
+[data-stop="desk"] #caption h1 { font-size: 50px; line-height: .98; }
+#caption p { font: 400 18.5px/1.48 var(--serif); margin: 0 0 12px; text-wrap: pretty; hanging-punctuation: first; }
+#caption .hint { font: 500 16px/1.4 var(--sans); color: var(--quiet); }
+.nav { display: flex; align-items: baseline; gap: 22px; margin-top: 18px; }
+.go { font: 700 19px/1.2 var(--sans); min-height: 44px; border-bottom: 3px solid var(--press); }
+.plain { min-height: 44px; }
+.nav .count { margin-left: auto; color: var(--quiet); }
+details { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
+summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; color: var(--quiet); list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; margin-left: auto; font-size: 22px; }
+[open] > summary::after { content: "\2212"; }
+#caption details p { font: 400 16px/1.45 var(--serif); }
+.link { text-decoration: underline; text-underline-offset: 3px; min-height: 40px; }
+
+.keys { display: grid; gap: 5px; margin-top: 6px; }
+.keys div { display: flex; gap: 5px; justify-content: center; }
+.keys button { flex: 0 1 30px; height: 40px; background: var(--key); font: 500 17px/1 var(--sans); }
+.keys button:hover { background: var(--press); color: var(--on-press); }
+
+.volts { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; align-items: center; margin-top: 14px; }
+.volts #fold { justify-self: start; }
+.volts label { color: var(--quiet); }
+.volts output { font: 500 16px var(--mono); }
+.volts input { grid-column: 1 / -1; width: 100%; height: 32px; accent-color: var(--press); }
+
+#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#labels .tag { position: absolute; left: 0; top: 0; pointer-events: auto; white-space: nowrap; background: var(--plate); padding: 3px 9px 4px; font: 500 16px/1.25 var(--sans); }
+#labels span.tag { pointer-events: none; }
+#labels button.tag { min-height: 34px; }
+#labels button.tag:hover, #labels .tag[aria-pressed="true"] { background: var(--press); color: var(--on-press); }
+#labels svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#labels line { stroke: var(--mark); stroke-width: 1.6; }
+#labels circle { fill: var(--mark); }
+
+#gauge { position: fixed; right: 40px; bottom: 40px; width: 212px; text-align: right; background: var(--plate); padding: 10px 14px 12px; }
+#gauge p { margin: 0; font: 500 15px/1.32 var(--sans); }
+#clock { color: var(--quiet); }
+#depth { position: fixed; right: 40px; top: 92px; bottom: 190px; width: 14px; background: repeating-linear-gradient(var(--mark) 0 2px, transparent 2px 100%) 0 0 / 100% calc((100% - 2px) / 8); border-right: 2px solid var(--mark); }
+#depth i { position: absolute; right: -2px; width: 26px; height: 5px; background: var(--press); transform: translateY(-50%); }
+
+dialog { width: min(720px, 92vw); max-height: 86vh; background: var(--plate); color: var(--ink); border: 0; padding: 30px 34px; }
+dialog::backdrop { background: rgb(0 0 0 / .55); }
+dialog h2 { font: 500 32px/1.1 var(--serif); margin: 0 0 12px; }
+dialog h3 { font: 700 18px/1.3 var(--sans); margin: 22px 0 4px; }
+dialog p, dialog li { font: 400 17px/1.45 var(--serif); }
+dialog ul { padding-left: 18px; margin: 6px 0; }
+dialog li { margin: 0 0 9px; }
+a { color: var(--letter); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Without 3D: the same words, one after another, with a still of each stop. */
+.flat, .flat body { overflow: auto; height: auto; }
+.flat #view, .flat #gauge, .flat #labels { display: none; }
+.flat header { position: static; }
+.flat #caption { position: static; width: min(720px, 100%); max-height: none; margin: 0 auto 60px; }
+.flat #caption section { margin-bottom: 54px; }
+.flat #caption img { width: 100%; height: auto; display: block; margin-bottom: 18px; }
+
+@media (max-width: 760px), (max-aspect-ratio: 9/10) {
+  header { padding: calc(env(safe-area-inset-top) + 10px) 12px 0; }
+  header > * { padding: 5px 11px; }
+  #name { font-size: 17px; }
+  #theme { min-height: 44px; }
+  #caption { left: 0; right: 0; bottom: 0; width: auto; max-height: 47%; padding: 18px 20px calc(env(safe-area-inset-bottom) + 12px); }
+  #caption h1, #caption h2 { font-size: 27px; margin-bottom: 8px; }
+  [data-stop="desk"] #caption h1 { font-size: 36px; }
+  #caption p { font-size: 17px; line-height: 1.42; margin-bottom: 9px; }
+  .nav { margin-top: 8px; position: sticky; bottom: calc(env(safe-area-inset-bottom) * -1 - 12px); background: var(--plate); padding: 4px 0 6px; }
+  .keys button { flex: 1 1 0; height: 44px; font-size: 18px; }
+  #gauge { left: 12px; right: 12px; bottom: auto; top: calc(env(safe-area-inset-top) + 62px); width: auto; display: flex; justify-content: space-between; gap: 14px; text-align: left; padding: 4px 11px 5px; }
+  #gauge p { font-size: 14px; }
+  #clock { text-align: right; }
+  #depth, #ruler span { display: none; }
+  #labels .tag { font-size: 14.5px; padding: 3px 7px; }
+  #labels button.tag { min-height: 30px; }
+}
+@media (max-height: 760px) and (min-width: 761px) {
+  #caption { bottom: 24px; padding: 20px 24px 16px; }
+  #caption h2 { font-size: 30px; }
+  #caption p { font-size: 17px; }
+  #gauge { bottom: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { #view { transition: none; } }

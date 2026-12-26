@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-theme="night">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>All the Way Down</title>
+  <meta name="description" content="Press a letter and follow it through a whole computer, down to one transistor and back.">
+  <meta name="theme-color" content="#0b1220">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23101926'/%3E%3Cpath d='M8 6h4v14h8v-4l6 6-6 6v-4H8z' fill='%23ff3d63'/%3E%3C/svg%3E">
+  <script>
+    // Set the theme before the first paint, so the page never flashes the wrong one.
+    (function () {
+      var t = /night|afternoon/.exec(location.hash) || [];
+      try { t = t[0] || localStorage.getItem('theme'); } catch (e) { t = t[0]; }
+      document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: light)').matches ? 'afternoon' : 'night');
+    })();
+  </script>
+</head>
+<body>
+  <canvas id="view" aria-hidden="true"></canvas>
+  <div id="labels"></div>
+  <header>
+    <p id="name">All the Way Down</p>
+    <button id="theme" type="button"></button>
+  </header>
+  <main id="caption"></main>
+  <aside id="gauge" aria-label="Scale and time">
+    <div id="depth" aria-hidden="true"><i></i></div>
+    <p id="ruler"></p>
+    <p id="clock"></p>
+  </aside>
+  <dialog id="sources" aria-labelledby="sources-title"></dialog>
+  <noscript>This journey needs JavaScript to run its working model of a computer.</noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
