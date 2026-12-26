@@ -1,21 +1,21 @@
 import { defineConfig } from '@playwright/test';
 
 /** Set SITE to check a published copy instead of the local build. */
-const site = process.env.SITE, ci = !!process.env.CI;
+const site = process.env.SITE;
 
 export default defineConfig({
   testDir: 'tests',
   testMatch: '*.spec.ts',
-  timeout: ci ? 240_000 : 60_000,
-  expect: { timeout: ci ? 60_000 : 15_000 },
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   workers: 2,
   fullyParallel: true,
-  forbidOnly: ci,
+  forbidOnly: !!process.env.CI,
   reporter: 'list',
   use: {
     baseURL: site ?? 'http://localhost:4173/',
-    channel: ci ? undefined : 'chrome',
-    launchOptions: { args: ci ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--ignore-gpu-blocklist'] },
+    channel: 'chrome',
+    launchOptions: { args: ['--use-angle=metal', '--ignore-gpu-blocklist'] },
   },
   projects: [
     { name: 'laptop', use: { viewport: { width: 1440, height: 900 } } },
