@@ -3,7 +3,7 @@
  * the heap as a tray of byte tiles, and the Software Lens. Everything shown is read from the working models.
  */
 import * as THREE from 'three';
-import { mats, printed, signal, letterColor, dataColor, LETTER, mix } from './look';
+import { mats, printed, signal, letterColor, dataColor, mix } from './look';
 import { box, canvas, clamp, MONO, put, ramp, SANS, type V3 } from './kit';
 import { Card, Thread, Tiles } from './paper';
 import { memoryStick, STICK, STICK_TURN, STICKS } from './computer';
@@ -36,7 +36,7 @@ export function buildSystem(parent: THREE.Object3D) {
   const slip = (ink: [string, string], base: [string, string], lit: [number, number]) =>
     printed(atlas, { base, r: ink, g: ink, b: ink }, { rough: 0.8, lit });
   const plain = slip(['#a9b9cc', '#1e1008'], ['#141e2c', '#ecd9b2'], [0.55, 0]);
-  const chosen = slip(['#ffffff', '#fff1dc'], ['#b3163c', LETTER.day], [0.55, 0]);
+  const chosen = slip(['#ffffff', '#fff8ea'], ['#7d0f2a', '#8f0d2e'], [0.55, 0.25]);
   const kernel = slip(['#000000', '#2e1a08'], ['#5f9ad8', '#eaa63e'], [0, 0]);
   const slips = names.map((_, i) => {
     const o = put(g, new THREE.Group());

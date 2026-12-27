@@ -47,17 +47,19 @@ The heap's allocator and the operating system's services run in TypeScript, outs
 
 ## Speed
 
-The budget is 95% of frames within 17 ms on a laptop and 34 ms on a phone, and no freeze over 100 ms. Measured on 27 December 2026 with the built site, an empty cache, shaders the Mac had never compiled, and headless Chrome on an Apple M3. Another program was using a full processor core throughout. "Before" is the version of 26 December.
+The budget is 95% of frames within 17 ms on a laptop and 34 ms on a phone, and no freeze over 100 ms. Measured on 28 December 2026, on mains power, with the built site, an empty cache, shaders the Mac had never compiled, and headless Chrome on an Apple M3. Another program was using a full processor core throughout. "Before" is the version of 26 December.
 
 | | Before | After |
 | --- | --- | --- |
-| Desk on screen | 4.8 to 5.7 s | 0.05 to 0.12 s, or 0.2 to 0.3 s on a 10 Mbps connection |
+| Desk on screen | 4.8 to 5.7 s | 0.06 to 0.07 s, or 0.15 s on a 10 Mbps connection |
 | A pressed letter moves the picture | after 4.8 to 5.7 s | at once |
-| Longest freeze while loading | 4.4 to 5.2 s | 0.05 to 0.08 s in eleven runs, 0.13 s in the twelfth |
-| Live 3D takes over | 4.8 to 5.7 s | 6.1 to 7.2 s, behind the picture of the desk; 2 s once the Mac has the shaders |
-| Longest live frame, laptop | 1,417 ms | 33 to 50 ms in seven runs, 100 ms in the eighth |
-| Longest live frame, phone size | 1,250 ms | 17 ms in three runs, 83 ms in the fourth |
+| Longest freeze while loading | 4.4 to 5.2 s | 0.05 s |
+| Live 3D takes over | 4.8 to 5.7 s | 5.1 to 6.2 s, behind the picture of the desk; 1.8 s once the Mac has the shaders |
+| Longest live frame, laptop | 1,417 ms | 17 to 33 ms in four runs, 83 ms in the fifth |
+| Longest live frame, phone size | 1,250 ms | 17 ms |
 | 95% of live frames within | 16.8 ms | 16.8 ms |
+
+"After" is six runs of the final version. Twelve runs the day before, while the Mac was busier, had one freeze of 130 ms during loading and one of 100 ms after it.
 
 When other programs slow the graphics chip, frames come late for a second or two until the sharpness drops. With a second browser straining the chip on purpose, the longest gap was 33 to 67 ms under moderate strain and 167 to 200 ms under heavy strain.
 

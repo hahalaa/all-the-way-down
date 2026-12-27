@@ -225,6 +225,10 @@ export function buildProcessor(parent: THREE.Object3D, at: V3) {
         c.fillStyle = ink;
         c.font = `${font === MONO ? 700 : 500} ${size}px ${font}`;
         c.fillText(t, x, y);
+        // A little heavier than the font, or the thin strokes blur into the paper.
+        c.strokeStyle = ink;
+        c.lineWidth = size * 0.06;
+        c.strokeText(t, x, y);
       };
       if (landscape) {
         line('This line of code', 0.2, 0.4, 0.2, '#00f', SANS);

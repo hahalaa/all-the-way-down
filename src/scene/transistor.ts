@@ -241,7 +241,10 @@ export function buildTransistor(clock: { value: number }): World & {
   const cloud = new THREE.Points(shape, dots);
   cloud.frustumCulled = false;
   cloud.renderOrder = 3;
-  one.add(cloud);
+  // Neighbours hide what is behind them even while they fade, so then the electrons are also drawn before them.
+  const under = cloud.clone();
+  under.renderOrder = -2;
+  one.add(cloud, under);
   const r2 = seeded(8);
   const electrons = Array.from({ length: COUNT }, (_, i) => ({
     u: (r2() - 0.5) * UNFOLDED * 0.98, z: (r2() < 0.5 ? -1 : 1) * (GATE + r2() * (REACH - GATE)), deep: r2(), rank: i / COUNT, vz: 0, vu: 0,
@@ -261,6 +264,7 @@ export function buildTransistor(clock: { value: number }): World & {
     // Neighbours stay low until the transistor is folded and the camera draws back.
     crowd.visible = close < 0.98;
     for (const m of far) m.opacity = ramp(close, 0.98, 0.6);
+    under.visible = crowd.visible && far[0].opacity < 1;
     crowd.scale.y = Math.max(0.001, 1 - close);
     crowd.position.y = -SIDE * close;
     // While it lies flat, the contacts stand at the far side so nothing hides the strip.
