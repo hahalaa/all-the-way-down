@@ -48,7 +48,7 @@ The budget is 95% of frames within 17 ms on a laptop and 34 ms on a phone, and n
 
 | | Before | After |
 | --- | --- | --- |
-| Desk on screen | 4.8 to 5.7 s | 0.08 s, or 0.47 s on a 10 Mbps connection |
+| Desk on screen | 4.8 to 5.7 s | 0.08 s, or 0.29 s on a 10 Mbps connection |
 | A pressed letter moves the picture | after 4.8 to 5.7 s | at once |
 | Longest freeze while loading | 4.4 to 5.2 s | 0.07 s |
 | Live 3D takes over | 4.8 to 5.7 s | 5.8 to 5.9 s, behind the picture of the desk; 1.9 s once the Mac has the shaders |
