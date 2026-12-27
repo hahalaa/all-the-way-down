@@ -355,7 +355,7 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
     } else {
       const code = new Card(g, 1.2, 0.13, D, (c) => {
         write(c, CODE[8], 0.04, 0.088, 0.064, TEXT, MONO);
-        write(c, 'the code', 1.16, 0.086, 0.052, QUIET, SANS, 'right');
+        write(c, 'the code', 1.16, 0.074, 0.052, QUIET, SANS, 'right');
       });
       code.group.position.set(0, 0.455, 0);
       const view = new Card(g, 1.2, 0.3, D, (c) => {
@@ -376,7 +376,7 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
       cards.push(code, view, table);
       stage.position.set(0, -0.385, 0.02);
       stage.scale.setScalar(0.9);
-      lead.push(code.point(0.86, 0.105), code.point(1.12, 0.11), view.point(1.18, 0.06), view.point(1.14, 0.135), view.point(1.17, 0.23), table.point(1.17, 0.08), table.point(1.0, 0.178), table.point(0.66, 0.196), table.point(0.52, 0.25));
+      lead.push(code.point(0.86, 0.115), code.point(1.12, 0.118), view.point(1.18, 0.06), view.point(1.14, 0.135), view.point(1.17, 0.23), table.point(1.17, 0.08), table.point(1.0, 0.178), table.point(0.66, 0.196), table.point(0.52, 0.25));
     }
     // On to the real chip.
     stage.updateMatrix();

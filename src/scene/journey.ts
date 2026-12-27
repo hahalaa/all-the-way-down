@@ -211,8 +211,8 @@ export class Director {
   go(stop: StopId, o: { cut?: boolean; calm?: boolean } = {}): number {
     // Between the memory chip and the screen the picture travels through the computer, and so does the camera.
     const screen = [[this.stop, stop], [stop, this.stop]].some(([a, b]) => a === 'pixel' && STATES[b].cooler);
-    // A transistor can only be reached through an open processor.
-    const via: StopId | undefined = o.cut || o.calm ? undefined : screen ? 'computer' : stop === 'transistor' && this.moves.lid < 1 ? 'processor' : undefined;
+    // A transistor can only be reached through an open processor, and a memory cell through its chip.
+    const via: StopId | undefined = o.cut || o.calm ? undefined : screen ? 'computer' : stop === 'transistor' && this.moves.lid < 1 ? 'processor' : stop === 'cells' && this.moves.lens < 1 ? 'lens' : undefined;
     this.left[this.stop] = this.clock.value - this.time;
     this.stop = stop;
     if (stop === 'transistor') this.volts = this.fold = undefined;
@@ -359,6 +359,7 @@ export class Director {
   /** What no name may cover, as the corners of boxes. */
   uncovered(): THREE.Vector3[][] {
     if (this.stop === 'processor') return this.cpu.words();
+    if (this.stop === 'computer') return this.pc.others.map((b) => corners(b, this.pc.inside));
     // The frame around one pixel is smaller than its name.
     return this.stop === 'pixel' ? [corners(new THREE.Box3().setFromObject(this.room.monitor.ring, true))] : [];
   }
@@ -371,7 +372,7 @@ export class Director {
       case 'computer': {
         const spots: Record<(typeof PARTS)[number]['id'], THREE.Vector3> = {
           cooler: at(CPU[0], CPU[1] + 0.35, 1.55), memory: at(STICKS[0], STICK.y + 0.6, 0.38), graphics: at(1.0, 1.0, 1.32), drive: at(0.9, 0.265, 0.05),
-          chipset: at(1.95, 0.5, 0.1), power: at(0.62, -0.8, 1.7), fans: at(3.84, 1.5, 1.4),
+          chipset: at(1.95, 0.5, 0.1), power: at(0.62, -0.8, 1.7), fans: at(3.84, 2.6, 1.4),
         };
         return PARTS.map((p) => ({ id: p.id, text: p.name, at: spots[p.id], part: this.pc.outlines[p.id].map((b) => corners(b, this.pc.inside)) }));
       }
@@ -382,7 +383,7 @@ export class Director {
         const f = this.now.fold, where = this.transistor.outlines();
         return [
           { id: 'gate', text: 'Gate', at: p(mix(-3.9, 0, f), mix(4.3, 7.4, f), 0), part: [corners(where.gate)] }, { id: 'source', text: 'Source', at: p(mix(-2.9, 0, f), mix(2.5, 6.1, f), -2.85), part: [corners(where.source)] },
-          { id: 'drain', text: 'Drain', at: p(mix(-2.9, 0, f), mix(2.5, 6.1, f), 2.85), part: [corners(where.drain)] }, { id: 'silicon', text: 'Silicon', at: p(mix(3.6, 0.35, f), mix(-2.4, -3.4, f), 3.9), part: [corners(where.silicon)] },
+          { id: 'drain', text: 'Drain', at: p(mix(-2.9, 0, f), mix(2.5, 6.1, f), 2.85), part: [corners(where.drain)] }, { id: 'silicon', text: 'Silicon', at: p(mix(3.6, 0, f), mix(-2.4, -3.4, f), 3.9), part: [corners(where.silicon)] },
         ];
       }
       case 'pixel':

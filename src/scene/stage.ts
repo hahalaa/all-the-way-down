@@ -180,7 +180,8 @@ export class Stage {
    */
   replaceStill(from: number, unit: number, x: number, y: number): void {
     this.pose = { ...this.pose, dist: this.h / (2 * HALF_VIEW * unit) };
-    this.carry = { stretch: from / this.pose.dist, x, y, left: 1 };
+    // The part above 1 keeps the camera still for 0.7 seconds, while the picture fades.
+    this.carry = { stretch: from / this.pose.dist, x, y, left: 1 + 0.7 / 2.4 };
     this.aim();
   }
 
@@ -214,6 +215,8 @@ export class Stage {
       this.dissolve = 1;
     }
     if (!seconds || calm) {
+      // Nothing flies, so the kept shadows have to be drawn again.
+      this.lightAt = -1;
       Object.assign(this.eased, this.look);
       this.pose = to;
       this.length = 0;

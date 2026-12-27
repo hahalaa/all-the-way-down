@@ -20,3 +20,6 @@
 - macOS keeps compiled shaders between runs, even for a new browser profile, so a second measurement of a "first load" is several times too fast. Add a unique comment to every shader when measuring.
 - A graphics chip slows down when it has little to do, so the time for one frame swings by a third between runs. A start-up speed check can only catch devices that are clearly too slow. Start at a sharpness known to suit a typical laptop.
 - Prefix long browser runs with `caffeinate -dimsu`. When the Mac sleeps, the page's clock stops too, and the run looks like a page that never finishes loading.
+- Shadows are only redrawn when something moves. A cut or a dissolve moves nothing, so with reduced motion a stop kept the shadows of the one before it. Mark them stale on every cut.
+- Keep the camera still while one picture of a scene fades into another. Even a slow move shows every edge twice.
+- Starting a flight resets the stop it goes to. Anything the visitor can touch before the flight has to be stored outside the scene and applied after it starts.

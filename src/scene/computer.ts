@@ -558,5 +558,8 @@ export async function buildComputer() {
     chipset: [block(1.69, 0.31, 0, 2.21, 0.83, 0.1)], power: [block(-0.08, -1.19, 0.2, 1.32, -0.39, 1.7)], fans: [around(...fans.slice(0, 3)), around(fans[3])],
   };
 
-  return { group, inside, board, lights, outlines, cooler: cool, sticks, card, door, paths, fans: [...fans, ...(cool.userData.fans as THREE.Object3D[]), ...(card.userData.fans as THREE.Object3D[])] };
+  // Parts without a name that look like something a name could belong to: two drive covers, the battery and the card slots at the back.
+  const others = [block(2.91, 1.12, -0.06, 3.53, 1.98, 0.03), block(2.91, 0.07, -0.06, 3.53, 0.93, 0.03), block(1.18, 0.13, 0, 1.42, 0.37, 0.06), block(-0.2, -0.1, 0.1, -0.16, 1.25, 1.3)];
+
+  return { group, inside, board, lights, outlines, others, cooler: cool, sticks, card, door, paths, fans: [...fans, ...(cool.userData.fans as THREE.Object3D[]), ...(card.userData.fans as THREE.Object3D[])] };
 }

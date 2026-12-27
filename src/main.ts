@@ -64,11 +64,21 @@ function letterKeys(): HTMLElement {
   return box;
 }
 
+/** What the visitor does to the switch before the live scene is there to answer. */
+let early: { volts?: number; fold?: number } = {};
+const gate = () => still || !director ? { volts: 0, fold: 0, ...early } : { ...director.now, fold: director.fold ?? director.now.fold };
+function work(c: typeof early): void {
+  if (still || !director) Object.assign(early, c);
+  else director.take(c);
+  readGate();
+}
+
 function gateControls(): HTMLElement {
+  early = {};
   const slider = el('input', { type: 'range', id: 'volts', min: '0', max: String(SUPPLY), step: '0.01', value: '0' });
-  slider.oninput = () => director?.take({ volts: Number(slider.value) });
+  slider.oninput = () => work({ volts: Number(slider.value) });
   const fold = el('button', { type: 'button', className: 'plain link', id: 'fold' });
-  fold.onclick = () => director?.take({ fold: (director.fold ?? director.now.fold) > 0.5 ? 0 : 1 });
+  fold.onclick = () => work({ fold: gate().fold > 0.5 ? 0 : 1 });
   const label = el('label', {}, 'Voltage on the gate');
   label.htmlFor = 'volts';
   return el('div', { className: 'volts' }, label, el('span', { id: 'reading' }), slider, fold);
@@ -97,8 +107,11 @@ function showCaption(): void {
     body.push(el('button', { type: 'button', className: 'plain link', textContent: 'Watch this again', onclick: () => director?.replay() }));
   body.push(finePrint(s));
   caption.replaceChildren(...body);
+  readGate();
   caption.scrollTop = 0;
   $('slow').textContent = s.slow ? `Slow motion: ${s.slow} times slower than real life` : '';
+  // Shown on arrival. Until then it takes up its room, so the plate does not grow.
+  $('slow').classList.add('ahead');
 }
 
 function showSources(s?: Stop): void {
@@ -304,6 +317,9 @@ function placeLabels(): void {
     const { dot } = names[i], ease = calm.matches || !s.at.x && !s.at.y ? 1 : 0.16;
     s.at = { x: s.at.x + (s.goal.x - s.at.x) * ease, y: s.at.y + (s.goal.y - s.at.y) * ease };
     if (s.tag instanceof HTMLButtonElement) s.tag.setAttribute('aria-pressed', String(part === list[i].id));
+    // On its way to a new place a name must not pass over its own dot.
+    const near = joint(boxOf(names[i], s.at), dot);
+    if (Math.hypot(near.x - dot.x, near.y - dot.y) < 6) s.at = s.goal;
     const box = boxOf(names[i], s.at), from = joint(box, dot);
     const hide = dot.x < 0 || dot.x > innerWidth || dot.y < 0 || dot.y > innerHeight;
     for (const e of [s.tag, ...s.marks]) e.style.visibility = hide ? 'hidden' : 'visible';
@@ -328,11 +344,11 @@ function showRuler(metres: number): void {
 
 function readGate(): void {
   const out = document.getElementById('reading');
-  if (!out || !director) return;
-  const { volts, fold } = director.now;
+  if (!out) return;
+  const { volts, fold } = gate();
   const slider = $<HTMLInputElement>('volts');
-  if (document.activeElement !== slider || director.volts === undefined) slider.value = String(volts);
-  $('fold').textContent = (director.fold ?? fold) > 0.5 ? 'Unfold it flat' : 'Fold it into a fin';
+  if (document.activeElement !== slider || !still && director?.volts === undefined) slider.value = String(volts);
+  $('fold').textContent = fold > 0.5 ? 'Unfold it flat' : 'Fold it into a fin';
   const on = conduction(volts);
   const text = `${volts.toFixed(2)} V, ${on > 0.5 ? 'on' : on > 0.02 ? 'opening' : 'off'}`;
   if (text === out.textContent) return;
@@ -347,20 +363,17 @@ class Still {
   private img = el('img', { alt: '', decoding: 'async' });
   /** Set once a letter has been pressed. The camera moves in, so the picture no longer follows the window. */
   private moving = false;
-  /** The visitor followed a link to another stop, so the desk would be the wrong picture. */
-  private elsewhere = here.stop > 0 && here.stop < STOPS.length - 1;
   constructor() {
     this.box.append(this.img);
-    this.box.classList.toggle('elsewhere', this.elsewhere);
     view.before(this.box);
   }
   private get shape() {
     return shapeOf(innerWidth, innerHeight, clearing());
   }
   place(): void {
-    const { box, img, shape } = this, s = STILL[shape], src = `${import.meta.env.BASE_URL}${this.elsewhere ? `stills/${STOPS[here.stop].id}-${here.theme}.jpg` : `desk/${shape}-${here.theme}.webp`}`;
+    const { box, img, shape } = this, s = STILL[shape], src = `${import.meta.env.BASE_URL}desk/${shape}-${here.theme}.webp`;
     if (img.getAttribute('src') !== src) img.src = src;
-    if (this.elsewhere || this.moving) return;
+    if (this.moving) return;
     const free = clearing(), unit = unitIn(innerWidth, innerHeight, free, shape), k = unit / s.unit;
     showRuler((innerWidth / unit) * 0.1);
     Object.assign(img, { width: s.w, height: s.h });
@@ -368,7 +381,6 @@ class Still {
   }
   /** The key lights up and the camera starts towards it. */
   approach(letter: string): void {
-    if (this.elsewhere) return;
     const s = STILL[this.shape], [x, y] = s.keys[letter], tap = el('i');
     this.box.querySelector('i')?.remove();
     Object.assign(tap.style, { left: `${x}px`, top: `${y}px` });
@@ -394,7 +406,6 @@ class Still {
   }
   /** Put the live camera where this picture is now, then fade the picture out from under it. */
   handOver(d: Director): void {
-    if (this.elsewhere) return;
     const s = STILL[this.shape], m = this.now(), free = clearing();
     d.stage.replaceStill(s.from, m.a * s.unit, m.e + s.x * m.a - (free.x + free.w / 2) * innerWidth, m.f + s.y * m.a - (free.y + free.h / 2) * innerHeight);
     this.box.style.transform = m.toString();
@@ -416,7 +427,6 @@ async function start(): Promise<void> {
   writeLink();
   still = new Still();
   still.place();
-  const { stop: first } = here;
   try {
     const [{ Director }, look] = await Promise.all([
       import('./scene/journey'), import('./scene/look'),
@@ -433,13 +443,11 @@ async function start(): Promise<void> {
     director.setLetter(here.letter);
     look.setThemeMix(here.theme === 'night' ? 0 : 1);
     fit();
-    const fresh = here.stop === first, stop = STOPS[here.stop].id;
-    director.go(fresh ? stop : 'desk', { cut: true, calm: calm.matches });
+    director.go(STOPS[here.stop].id === 'return' ? 'return' : 'desk', { cut: true });
     // Draw once unseen, so that anything new for this letter is ready too.
     director.frame(0);
     await director.stage.settle();
     still.handOver(director);
-    if (!fresh) director.go(stop, { calm: calm.matches });
     // A handle for the screenshot scripts; left out of the built site.
     if (import.meta.env.DEV) Object.assign(window, { director, travel, begin, here, showTheme, look });
     run(look);
@@ -469,6 +477,7 @@ function run(look: typeof import('./scene/look')): void {
     director!.frame(dt);
     placeLabels();
     showRuler(director!.stage.scaleOf * 0.1 * innerWidth);
+    $('slow').classList.toggle('ahead', director!.stage.flying || director!.stop !== STOPS[here.stop].id);
     readGate();
     // More than one frame in ten is late.
     if (late > 9) director!.stage.soften();
@@ -482,6 +491,13 @@ function run(look: typeof import('./scene/look')): void {
     setTimeout(() => {
       still?.remove();
       still = undefined;
+      // Whoever pressed a letter or followed a link to a later stop travels there from the desk.
+      const { id } = STOPS[here.stop];
+      if (director!.stop !== id) director!.go(id, { calm: calm.matches });
+      if (Object.keys(early).length) {
+        Object.assign(director!.now, early);
+        director!.take(early);
+      }
     }, 700);
   });
   view.addEventListener('webglcontextlost', (e) => {

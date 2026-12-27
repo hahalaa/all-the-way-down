@@ -8,7 +8,7 @@ The thin first journey is built: eleven stops, from pressing a key to the lit pi
 
 ## The look
 
-The night and afternoon worlds have their own colours, materials, sky and light; they share only geometry. The visitor's letter is madder red everywhere. Data is cold blue at night and honey in the afternoon. Words sit on solid square-cornered plates, like the label beside a museum exhibit. The depth gauge and ruler are always on screen because scale is hard to feel. Where a scene is in slow motion, a line under the ruler says how many times slower than real life it runs; elsewhere there is no line.
+The night and afternoon worlds have their own colours, materials, sky and light; they share only geometry. The visitor's letter is madder red everywhere. Data is cold blue at night and honey in the afternoon. Words sit on solid square-cornered plates, like the label beside a museum exhibit. The depth gauge and ruler are always on screen because scale is hard to feel. Where a scene is in slow motion, a line under the ruler says how many times slower than real life it runs. It appears on arrival, because the flight there runs at normal speed; elsewhere there is no line.
 
 Two other looks were built over the same scenes and rejected. The pictures are in [looks/](looks/).
 
@@ -31,6 +31,8 @@ The heap's allocator and the operating system's services run in TypeScript, outs
 - All words live in `src/content/stops.ts` and are used by the page, screen readers and the version without 3D.
 - Every claim has an entry in `src/content/claims.ts`. A test fails if a claim is missing or unused.
 - The first thing on screen is a picture of the desk, with real buttons over it. Pressing a letter moves the picture towards that key while the 3D scene gets ready behind it. The live scene then starts from exactly the same view. `scripts/desk.mjs` takes these pictures; run it again whenever the desk changes, or the change to live 3D will show.
+- A link to a later stop also opens on the desk, with that stop's words beside it, and flies there once the scene is live. The flight goes through the parts on the way: the processor for a transistor, the memory chip for its cells.
+- A letter pressed or a switch moved before the scene is live stays that way when it takes over.
 - Every stop is made ready before the live scene appears, so the first trip to a stop is as smooth as the next.
 - Sharpness starts at 1.1 device pixels for each CSS pixel on a laptop and 1.5 on a phone, and drops before the live scene appears if a few hidden frames are too slow. If more than one frame in ten is late after that, sharpness drops a little, then soft shadows and focus blur go, then sharpness drops again.
 - A name sits as close to its dot as it can without covering another name, a dot, a line, a card or a different part. `src/labels.ts` picks the place. Lines are drawn twice, light on dark, so they show on any background.

@@ -65,6 +65,18 @@ test('the transistor stops playing by itself once the visitor takes over', async
   await expect(page.locator('#fold')).toHaveText('Fold it into a fin');
 });
 
+test('a switch worked before the live picture is ready stays as it was left', async ({ page }) => {
+  await page.goto('./#transistor/a/night');
+  await page.locator('#volts').fill('0.35');
+  await page.locator('#fold').click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-ready');
+  await expect(page.locator('#reading')).toHaveText(/^0\.35 V/);
+  await page.waitForSelector('html[data-ready]');
+  await page.waitForTimeout(3000);
+  await expect(page.locator('#reading')).toHaveText(/^0\.35 V/);
+  await expect(page.locator('#fold')).toHaveText('Unfold it flat');
+});
+
 test('the browser Back button returns to the stop before', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, '#computer/m/night');
@@ -182,7 +194,10 @@ test('each name stays near its dot and covers no other name or dot', async ({ pa
 
 test('slow motion is explained where there is any, and nothing is said elsewhere', async ({ page }) => {
   await open(page, '#cells/a/night');
-  await expect(page.locator('#gauge')).toContainText('Slow motion: 200 times slower than real life');
+  // It says so on arrival, while the flight itself runs at normal speed.
+  await expect(page.locator('#slow')).toBeHidden();
+  await expect(page.locator('#slow')).toHaveText('Slow motion: 200 times slower than real life');
+  await expect(page.locator('#slow')).toBeVisible();
   await expect(page.locator('#gauge')).toContainText('wide');
   await open(page, '?again#computer/a/night');
   await expect(page.locator('#slow')).toBeHidden();
