@@ -6,10 +6,13 @@ import '@fontsource/sometype-mono/latin-500.css';
 import '@fontsource/sometype-mono/latin-700.css';
 import './style.css';
 import { CLAIMS } from './content/claims';
+import { shapeOf, STILL, unitIn, type Free } from './content/desk';
 import { nearestThing, readable } from './content/scale';
 import { PARTS, STOPS, type Stop, type StopId } from './content/stops';
 import { takeJourney } from './model/app';
 import { conduction, SUPPLY } from './model/logic';
+import { arrange, boxOf, cost, joint, type Box, type Field, type Named, type Point } from './labels';
+import type { Vector3 } from 'three';
 import type { Director } from './scene/journey';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -95,7 +98,7 @@ function showCaption(): void {
   body.push(finePrint(s));
   caption.replaceChildren(...body);
   caption.scrollTop = 0;
-  $('clock').textContent = s.time;
+  $('slow').textContent = s.slow ? `Slow motion: ${s.slow} times slower than real life` : '';
 }
 
 function showSources(s?: Stop): void {
@@ -111,7 +114,12 @@ function showSources(s?: Stop): void {
   const title = el('h2', { id: 'sources-title', textContent: wanted ? `Sources: ${s!.title}` : 'Sources' });
   const all = el('button', { type: 'button', className: 'plain link', textContent: 'Every source on the site', onclick: () => showSources() });
   const about = el('p', { textContent: 'Working models: the notes app, its instructions, registers and memory, the heap, the page table, the choice of memory chip, the scheduler, and the adder built from transistors. Everything else is illustration.' });
-  d.replaceChildren(title, ...(wanted ? [] : [about]), ...list, el('div', { className: 'nav' }, el('button', { type: 'button', className: 'go', textContent: 'Close', onclick: () => d.close() }), ...(wanted ? [all] : [])));
+  d.replaceChildren(el('button', { type: 'button', className: 'shut', ariaLabel: 'Close sources', textContent: '\u00d7', onclick: () => d.close() }), title, ...(wanted ? [] : [about]), ...list, el('div', { className: 'nav' }, el('button', { type: 'button', className: 'go', textContent: 'Close', onclick: () => d.close() }), ...(wanted ? [all] : [])));
+  // The area around the popup belongs to the popup too, so tell them apart by position.
+  d.onclick = (e) => {
+    const r = d.getBoundingClientRect();
+    if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
+  };
   if (!d.open) d.showModal();
   d.scrollTop = 0;
 }
@@ -122,6 +130,8 @@ function begin(letter: string): void {
   here.letter = letter;
   journey = takeJourney(letter);
   director?.setLetter(letter);
+  // Before the words change size, so the picture starts from where it is.
+  still?.approach(letter);
   travel(1);
 }
 
@@ -152,9 +162,10 @@ function showTheme(): void {
 $('theme').onclick = () => {
   here.theme = here.theme === 'night' ? 'afternoon' : 'night';
   try {
-    localStorage.setItem('theme', here.theme);
+    localStorage.setItem('all-the-way-down:theme', here.theme);
   } catch { /* Private windows may refuse; the link still remembers. */ }
   showTheme();
+  still?.place();
   if (here.stop) writeLink();
 };
 
@@ -184,19 +195,22 @@ addEventListener('hashchange', () => {
 
 /** A window this low, such as a phone on its side, gives its whole height to both the words and the picture. */
 const SHORT = 560;
-function fit(): void {
-  if (!director) return;
+function clearing(): Free {
   const w = innerWidth, h = innerHeight, c = caption.getBoundingClientRect();
   if (c.width > w * 0.9) {
     const top = $('gauge').getBoundingClientRect().bottom + 8;
-    director.resize(w, h, { x: 0.02, y: top / h, w: 0.96, h: Math.max(0.2, (c.top - top - 8) / h) });
-  } else if (h <= SHORT) {
-    const left = c.right + 12, top = $('theme').getBoundingClientRect().bottom + 6;
-    director.resize(w, h, { x: left / w, y: top / h, w: (w - left - 12) / w, h: ($('gauge').getBoundingClientRect().top - top - 8) / h });
-  } else {
-    const left = c.right + 24;
-    director.resize(w, h, { x: left / w, y: 0.075, w: (w - left - 74) / w, h: 0.85 });
+    return { x: 0.02, y: top / h, w: 0.96, h: Math.max(0.2, (c.top - top - 8) / h) };
   }
+  if (h <= SHORT) {
+    const left = c.right + 12, top = $('theme').getBoundingClientRect().bottom + 6;
+    return { x: left / w, y: top / h, w: (w - left - 12) / w, h: ($('gauge').getBoundingClientRect().top - top - 8) / h };
+  }
+  const left = c.right + 24;
+  return { x: left / w, y: 0.075, w: (w - left - 74) / w, h: 0.85 };
+}
+function fit(): void {
+  if (director) director.resize(innerWidth, innerHeight, clearing());
+  else still?.place();
 }
 addEventListener('resize', fit);
 new ResizeObserver(fit).observe(caption);
@@ -244,78 +258,65 @@ function choosePart(id: string): void {
   fit();
 }
 
-type Tag = { tag: HTMLElement; line: SVGLineElement; dot: SVGCircleElement };
+/** `at` is the middle of the name, measured from its dot; `goal` is where it is heading. */
+type Tag = { tag: HTMLElement; marks: SVGElement[]; at: Point; goal: Point };
 function tagFor(l: { id: string; text: string }): Tag {
   const button = STOPS[here.stop].id === 'computer';
   const tag = button ? el('button', { type: 'button', className: 'tag', textContent: l.text, onclick: () => choosePart(l.id) }) : el('span', { className: 'tag', textContent: l.text });
-  const line = document.createElementNS(NS, 'line'), dot = document.createElementNS(NS, 'circle');
-  dot.setAttribute('r', '3.5');
-  lines.append(line, dot);
+  // A light line inside a dark one, so that it shows on any background.
+  const marks = ['line', 'line', 'circle'].map((kind) => document.createElementNS(NS, kind));
+  marks[0].classList.add('edge');
+  marks[2].setAttribute('r', '4');
+  lines.append(...marks);
   tags.append(tag);
-  return { tag, line, dot };
+  return { tag, marks, at: { x: 0, y: 0 }, goal: { x: NaN, y: 0 } };
 }
 
+/** The names now showing, with how bad their places were when chosen. */
+let chosen = { key: '', cost: 0 };
 function placeLabels(): void {
-  const list = director!.stage.flying ? [] : director!.labels();
+  const { stage } = director!, list = stage.flying ? [] : director!.labels();
   const live = new Set(list.map((l) => l.id));
   for (const [id, s] of shown) if (!live.has(id)) {
-    s.tag.remove();
-    s.line.remove();
-    s.dot.remove();
+    for (const e of [s.tag, ...s.marks]) e.remove();
     shown.delete(id);
   }
-  const c = caption.getBoundingClientRect(), g = $('gauge').getBoundingClientRect(), narrow = c.width > innerWidth * 0.9;
-  const short = !narrow && innerHeight <= SHORT;
-  const west = narrow ? 6 : c.right + 8, east = innerWidth - (narrow || short ? 6 : 70);
-  const top = narrow ? g.bottom + 4 : short ? 56 : 80, bottom = (narrow ? c.top : short ? g.top : innerHeight - 20) - 4;
-  const items = list.map((l) => {
-    const s = shown.get(l.id) ?? tagFor(l);
-    shown.set(l.id, s);
-    if (s.tag instanceof HTMLButtonElement) s.tag.setAttribute('aria-pressed', String(part === l.id));
-    const p = director!.stage.project(l.at), w = s.tag.offsetWidth, h = s.tag.offsetHeight;
-    return { s, p: p ?? { x: -1, y: -1 }, w, h, x: 0, y: 0, side: 0 };
-  });
-  if ((narrow || short) && items.length > 4) {
-    // In a small window the names stand in two columns at the edges, clear of the parts they point to.
-    for (const side of [-1, 1]) {
-      const column = items.filter((i) => (i.p.x < (west + east) / 2 ? -1 : 1) === side).sort((a, b) => a.p.y - b.p.y);
-      let y = top;
-      for (const i of column) {
-        Object.assign(i, { side, x: side < 0 ? west : east - i.w, y: Math.max(y, i.p.y - i.h / 2) });
-        y = i.y + i.h + 4;
-      }
-      y = bottom;
-      for (const i of column.reverse()) {
-        i.y = Math.min(i.y, y - i.h);
-        y = i.y - 4;
-      }
-    }
-  } else items.forEach((i, n) => {
-    // Start just above the part and move up or down until nothing is in the way.
-    const { p, w, h } = i, before = items.slice(0, n);
-    i.x = Math.max(west, Math.min(east - w, p.x - w / 2));
-    i.y = p.y - h - 26;
-    const clash = () => i.y < top || i.y > bottom - h || before.some((b) => i.x < b.x + b.w + 6 && i.x + w + 6 > b.x && i.y < b.y + b.h + 5 && i.y + h + 5 > b.y)
-      || (!narrow && !short && i.x + w > g.left - 6 && i.y + h > g.top - 6);
-    for (let k = 0; clash() && k < 60; k++) i.y = p.y - h - 26 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 9 + (k % 2 ? h : 0);
-  });
-  for (const { s, p, w, h, x, y, side } of items) {
-    const hide = p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight;
-    for (const e of [s.tag, s.line, s.dot]) e.style.visibility = hide ? 'hidden' : 'visible';
-    s.tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-    const from = side ? { x: side < 0 ? x + w : x, y: y + h / 2 } : { x: x + w / 2, y: Math.max(y, Math.min(y + h, p.y)) };
-    for (const [k, v] of Object.entries({ x1: from.x, y1: from.y, x2: p.x, y2: p.y })) s.line.setAttribute(k, v.toFixed(1));
-    s.dot.setAttribute('cx', p.x.toFixed(1));
-    s.dot.setAttribute('cy', p.y.toFixed(1));
+  if (!list.length) return void (chosen.key = '');
+  const around = (corners: Vector3[]): Box => {
+    const at = corners.map((c) => stage.project(c) ?? { x: -1, y: -1 }), x = at.map((p) => p.x), y = at.map((p) => p.y);
+    return { x: Math.min(...x), y: Math.min(...y), w: Math.max(...x) - Math.min(...x), h: Math.max(...y) - Math.min(...y) };
+  };
+  const c = caption.getBoundingClientRect(), below = c.width > innerWidth * 0.9, west = below ? 6 : c.right + 8;
+  const field: Field = {
+    inside: { x: west, y: 6, w: innerWidth - west - 6, h: (below ? c.top : innerHeight) - 12 },
+    taken: [...['name', 'theme', 'gauge', 'depth'].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width).map((r) => ({ x: r.x - 6, y: r.y - 6, w: r.width + 12, h: r.height + 12 })), ...director!.uncovered().map(around)],
+  };
+  const tagged = list.map((l) => shown.get(l.id) ?? shown.set(l.id, tagFor(l)).get(l.id)!);
+  const names: Named[] = list.map((l, i) => ({ dot: stage.project(l.at) ?? { x: -99, y: -99 }, w: tagged[i].tag.offsetWidth, h: tagged[i].tag.offsetHeight, part: l.part.map(around) }));
+  const total = () => names.reduce((sum, _, i) => sum + cost(names, tagged.map((s) => s.goal), i, field), 0);
+  // Names keep their places while the view drifts, and look for new ones only when something gets in the way.
+  const key = [...live, innerWidth, innerHeight, Math.round(c.top)].join();
+  if (key !== chosen.key || total() > chosen.cost + 60) {
+    arrange(names, field).forEach((spot, i) => (tagged[i].goal = spot));
+    chosen = { key, cost: total() };
   }
+  tagged.forEach((s, i) => {
+    const { dot } = names[i], ease = calm.matches || !s.at.x && !s.at.y ? 1 : 0.16;
+    s.at = { x: s.at.x + (s.goal.x - s.at.x) * ease, y: s.at.y + (s.goal.y - s.at.y) * ease };
+    if (s.tag instanceof HTMLButtonElement) s.tag.setAttribute('aria-pressed', String(part === list[i].id));
+    const box = boxOf(names[i], s.at), from = joint(box, dot);
+    const hide = dot.x < 0 || dot.x > innerWidth || dot.y < 0 || dot.y > innerHeight;
+    for (const e of [s.tag, ...s.marks]) e.style.visibility = hide ? 'hidden' : 'visible';
+    s.tag.style.transform = `translate(${box.x.toFixed(1)}px, ${box.y.toFixed(1)}px)`;
+    for (const [k, v] of Object.entries({ x1: from.x, y1: from.y, x2: dot.x, y2: dot.y, cx: dot.x, cy: dot.y })) for (const m of s.marks) m.setAttribute(k, v.toFixed(1));
+  });
 }
 
-// ---------------------------------------------------------------- The two instruments
+// ---------------------------------------------------------------- The size comparison
 
 const marker = document.querySelector<HTMLElement>('#depth i')!;
 let measured = '';
-function readInstruments(): void {
-  const metres = director!.stage.scaleOf * 0.1 * innerWidth;
+function showRuler(metres: number): void {
   const depth = (Math.log10(2) - Math.log10(metres)) / 8;
   marker.style.top = `${Math.max(0, Math.min(1, depth)) * 100}%`;
   const text = readable(metres);
@@ -338,6 +339,73 @@ function readGate(): void {
   out.textContent = slider.ariaValueText = text;
 }
 
+// ---------------------------------------------------------------- The still picture, until the live one is ready
+
+/** Stands in for the live scene and hands over to it from the same camera, so the change cannot be seen. */
+class Still {
+  private box = el('div', { id: 'still', ariaHidden: 'true' });
+  private img = el('img', { alt: '', decoding: 'async' });
+  /** Set once a letter has been pressed. The camera moves in, so the picture no longer follows the window. */
+  private moving = false;
+  /** The visitor followed a link to another stop, so the desk would be the wrong picture. */
+  private elsewhere = here.stop > 0 && here.stop < STOPS.length - 1;
+  constructor() {
+    this.box.append(this.img);
+    this.box.classList.toggle('elsewhere', this.elsewhere);
+    view.before(this.box);
+  }
+  private get shape() {
+    return shapeOf(innerWidth, innerHeight, clearing());
+  }
+  place(): void {
+    const { box, img, shape } = this, s = STILL[shape], src = `${import.meta.env.BASE_URL}${this.elsewhere ? `stills/${STOPS[here.stop].id}-${here.theme}.jpg` : `desk/${shape}-${here.theme}.webp`}`;
+    if (img.getAttribute('src') !== src) img.src = src;
+    if (this.elsewhere || this.moving) return;
+    const free = clearing(), unit = unitIn(innerWidth, innerHeight, free, shape), k = unit / s.unit;
+    showRuler((innerWidth / unit) * 0.1);
+    Object.assign(img, { width: s.w, height: s.h });
+    box.style.transform = `translate(${(free.x + free.w / 2) * innerWidth - s.x * k}px, ${(free.y + free.h / 2) * innerHeight - s.y * k}px) scale(${k})`;
+  }
+  /** The key lights up and the camera starts towards it. */
+  approach(letter: string): void {
+    if (this.elsewhere) return;
+    const s = STILL[this.shape], [x, y] = s.keys[letter], tap = el('i');
+    this.box.querySelector('i')?.remove();
+    Object.assign(tap.style, { left: `${x}px`, top: `${y}px` });
+    this.box.append(tap);
+    if (calm.matches) return;
+    const now = this.now(), free = clearing(), zoom = now.a * (this.moving ? 1.15 : 2.1);
+    // The key ends up most of the way to the middle of the clear part of the window.
+    const to = (a: number, b: number) => a + (b - a) * 0.7;
+    const cx = to(now.e + x * now.a, (free.x + free.w / 2) * innerWidth), cy = to(now.f + y * now.a, (free.y + free.h / 2) * innerHeight);
+    this.moving = true;
+    this.box.classList.add('moving');
+    this.box.style.transform = `translate(${cx - x * zoom}px, ${cy - y * zoom}px) scale(${zoom})`;
+    this.measure();
+  }
+  /** Keep the ruler true while the camera moves in. */
+  private measure(): void {
+    if (still !== this || director) return;
+    showRuler((innerWidth / (this.now().a * STILL[this.shape].unit)) * 0.1);
+    requestAnimationFrame(() => this.measure());
+  }
+  private now(): DOMMatrix {
+    return new DOMMatrix(getComputedStyle(this.box).transform);
+  }
+  /** Put the live camera where this picture is now, then fade the picture out from under it. */
+  handOver(d: Director): void {
+    if (this.elsewhere) return;
+    const s = STILL[this.shape], m = this.now(), free = clearing();
+    d.stage.replaceStill(s.from, m.a * s.unit, m.e + s.x * m.a - (free.x + free.w / 2) * innerWidth, m.f + s.y * m.a - (free.y + free.h / 2) * innerHeight);
+    this.box.style.transform = m.toString();
+    this.box.classList.remove('moving');
+  }
+  remove(): void {
+    this.box.remove();
+  }
+}
+let still: Still | undefined;
+
 // ---------------------------------------------------------------- Start
 
 async function start(): Promise<void> {
@@ -346,6 +414,9 @@ async function start(): Promise<void> {
   journey = takeJourney(here.letter);
   showCaption();
   writeLink();
+  still = new Still();
+  still.place();
+  const { stop: first } = here;
   try {
     const [{ Director }, look] = await Promise.all([
       import('./scene/journey'), import('./scene/look'),
@@ -353,35 +424,34 @@ async function start(): Promise<void> {
     ]);
     const small = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
     look.setThemeMix(here.theme === 'night' ? 0 : 1);
-    director = new Director(view, small ? { pixels: 1.5, fine: false } : { pixels: 1.3, fine: true });
+    const next = await Director.build(view, small ? { pixels: 1.5, fine: false } : { pixels: 1.1, fine: true });
+    next.resize(innerWidth, innerHeight, clearing());
+    next.go('desk', { cut: true });
+    await next.prepare();
+    // The visitor may have chosen a letter, a stop or the other light in the meantime.
+    director = next;
     director.setLetter(here.letter);
+    look.setThemeMix(here.theme === 'night' ? 0 : 1);
     fit();
-    director.go(STOPS[here.stop].id, { cut: true, calm: calm.matches });
+    const fresh = here.stop === first, stop = STOPS[here.stop].id;
+    director.go(fresh ? stop : 'desk', { cut: true, calm: calm.matches });
+    // Draw once unseen, so that anything new for this letter is ready too.
+    director.frame(0);
+    await director.stage.settle();
+    still.handOver(director);
+    if (!fresh) director.go(stop, { calm: calm.matches });
     // A handle for the screenshot scripts; left out of the built site.
     if (import.meta.env.DEV) Object.assign(window, { director, travel, begin, here, showTheme, look });
     run(look);
-    void warmUp(director);
   } catch (e) {
     console.error(e);
     readFlat();
   }
 }
 
-let ready = false;
-/** While the visitor reads the first caption, get the other places ready one at a time. */
-async function warmUp(d: Director): Promise<void> {
-  await d.stage.compile();
-  for (const s of STOPS.slice(1, -1)) {
-    await new Promise((r) => setTimeout(r, 60));
-    if (d.stage.flying) break;
-    d.warm(s.id);
-  }
-  ready = true;
-}
-
 function run(look: typeof import('./scene/look')): void {
   let last = performance.now(), touched = last, skip = false;
-  const slow: number[] = [];
+  let late = 0, frames = 0;
   for (const n of ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const) addEventListener(n, () => (touched = performance.now()), { passive: true });
   const frame = (now: number) => {
     requestAnimationFrame(frame);
@@ -390,24 +460,29 @@ function run(look: typeof import('./scene/look')): void {
     // Nobody is moving anything: draw half as often and let the machine cool down.
     if (!busy && (skip = !skip)) return;
     const dt = Math.min(0.05, (now - last) / 1000);
-    if (busy && ready && !document.hidden) slow.push(now - last);
+    if (busy && !document.hidden) {
+      frames++;
+      if (now - last > 21) late++;
+    }
     last = now;
     if (t !== goal) look.setThemeMix(calm.matches ? goal : goal > t ? Math.min(1, t + dt / 2.4) : Math.max(0, t - dt / 2.4));
     director!.frame(dt);
     placeLabels();
-    readInstruments();
+    showRuler(director!.stage.scaleOf * 0.1 * innerWidth);
     readGate();
-    if (slow.length > 90) {
-      slow.sort((a, b) => a - b);
-      // More than one frame in ten is late.
-      if (slow[82] > 21) director!.stage.soften();
-      slow.length = 0;
-    }
+    // More than one frame in ten is late.
+    if (late > 9) director!.stage.soften();
+    if (late > 9 || frames > 90) late = frames = 0;
   };
   requestAnimationFrame((n) => {
     last = n;
     frame(n);
     view.classList.add('ready');
+    // The canvas fades in over the still in 0.6 seconds.
+    setTimeout(() => {
+      still?.remove();
+      still = undefined;
+    }, 700);
   });
   view.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
@@ -418,6 +493,8 @@ function run(look: typeof import('./scene/look')): void {
 
 /** No 3D here, so tell the whole story as an illustrated page. */
 function readFlat(): void {
+  still?.remove();
+  still = undefined;
   root.classList.add('flat');
   view.remove();
   // The stills were taken once, with one letter.

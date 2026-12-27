@@ -5,17 +5,29 @@
 }
 [data-theme="night"] {
   color-scheme: dark;
-  --back: #060a12; --plate: #0e1724; --ink: #e8eef6; --quiet: #a7b7ca; --line: #33445a; --mark: #7d92ad; --letter: #ff6a87; --key: #1a2636; --press: #ff3d63; --on-press: #1c0309;
+  --back: #060a12; --plate: #0e1724; --ink: #e8eef6; --quiet: #a7b7ca; --line: #33445a; --mark: #7d92ad; --wire: #dbe6f3; --edge: #0b1320; --letter: #ff6a87; --key: #1a2636; --press: #ff3d63; --on-press: #1c0309;
 }
 [data-theme="afternoon"] {
   color-scheme: light;
-  --back: #c79a62; --plate: #f3e2bf; --ink: #33211a; --quiet: #66482f; --line: #c4a273; --mark: #fff0d2; --letter: #a30e34; --key: #e6cfa3; --press: #b01039; --on-press: #fff3df;
+  --back: #c79a62; --plate: #f3e2bf; --ink: #33211a; --quiet: #66482f; --line: #c4a273; --mark: #fff0d2; --wire: #fff0d2; --edge: #33211a; --letter: #a30e34; --key: #e6cfa3; --press: #b01039; --on-press: #fff3df;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--back); color: var(--ink); }
 body { font: 500 17px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; opacity: 0; transition: opacity .6s; }
 #view.ready { opacity: 1; }
+/* The still stands exactly where the live picture will be. */
+#still { position: fixed; left: 0; top: 0; transform-origin: 0 0; animation: appear .25s; }
+#still.moving { transition: transform 7s cubic-bezier(.16, .5, .3, 1); will-change: transform; }
+#still img { display: block; max-width: none; }
+#still i { position: absolute; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: radial-gradient(var(--press), transparent 68%); mix-blend-mode: screen; animation: tap 1.6s ease-in-out infinite alternate; }
+[data-theme="afternoon"] #still i { mix-blend-mode: multiply; }
+#still.elsewhere { inset: 0; }
+/* A link to a later stop starts out of focus and slowly sharpens until the live picture is ready. */
+#still.elsewhere img { width: 100%; height: 100%; object-fit: cover; filter: blur(16px); transform: scale(1.08); animation: focus 7s cubic-bezier(.2, .6, .4, 1) forwards; }
+@keyframes appear { from { opacity: 0; } }
+@keyframes focus { to { filter: blur(4px); transform: scale(1.02); } }
+@keyframes tap { from { opacity: .55; } to { opacity: 1; } }
 #view:active { cursor: grabbing; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--letter); outline-offset: 2px; }
@@ -65,18 +77,23 @@ summary::after { content: "+"; margin-left: auto; font-size: 22px; }
 #labels button.tag { min-height: 34px; }
 #labels button.tag:hover, #labels .tag[aria-pressed="true"] { background: var(--press); color: var(--on-press); }
 #labels svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-#labels line { stroke: var(--mark); stroke-width: 1.6; }
-#labels circle { fill: var(--mark); }
+#labels line { stroke: var(--wire); stroke-width: 2; }
+#labels .edge { stroke: var(--edge); stroke-width: 5; stroke-linecap: round; }
+#labels circle { fill: var(--wire); stroke: var(--edge); stroke-width: 1.5; }
 
 #gauge { position: fixed; right: 40px; bottom: 40px; width: 212px; text-align: right; background: var(--plate); padding: 10px 14px 12px; }
 #gauge p { margin: 0; font: 500 15px/1.32 var(--sans); }
-#clock { color: var(--quiet); }
+#slow { color: var(--quiet); }
+#slow:empty { display: none; }
 #depth { position: fixed; right: 40px; top: 92px; bottom: 190px; width: 14px; background: repeating-linear-gradient(var(--mark) 0 2px, transparent 2px 100%) 0 0 / 100% calc((100% - 2px) / 8); border-right: 2px solid var(--mark); }
 #depth i { position: absolute; right: -2px; width: 26px; height: 5px; background: var(--press); transform: translateY(-50%); }
 
-dialog { width: min(720px, 92vw); max-height: 86vh; background: var(--plate); color: var(--ink); border: 0; padding: 30px 34px; }
+dialog { width: min(720px, 92vw); max-height: 86vh; background: var(--plate); color: var(--ink); border: 0; padding: 0 66px 30px 34px; }
+/* Kept in the margin, so no words pass under it. */
+.shut { position: sticky; top: 10px; float: right; width: 44px; height: 44px; margin: 10px -56px 0 0; font: 500 30px/1 var(--sans); }
+.shut:hover { color: var(--letter); }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
-dialog h2 { font: 500 32px/1.1 var(--serif); margin: 0 0 12px; }
+dialog h2 { font: 500 32px/1.1 var(--serif); margin: 30px 0 12px; }
 dialog h3 { font: 700 18px/1.3 var(--sans); margin: 22px 0 4px; }
 dialog p, dialog li { font: 400 17px/1.45 var(--serif); }
 dialog ul { padding-left: 18px; margin: 6px 0; }
@@ -109,6 +126,8 @@ a { color: var(--letter); }
   #gauge { left: 12px; right: 12px; bottom: auto; top: calc(env(safe-area-inset-top) + 62px); width: auto; text-align: left; padding: 4px 11px 5px; }
   #gauge p { font-size: 14px; }
   #depth, #ruler span:first-child { display: none; }
+  dialog { padding: 0 54px 24px 20px; }
+  .shut { margin-right: -49px; }
   #labels .tag { font-size: 14.5px; padding: 3px 7px; }
   #labels button.tag { min-height: 36px; }
 }
@@ -133,4 +152,4 @@ a { color: var(--letter); }
   #gauge p { font-size: 14px; }
   #labels .tag { font-size: 14.5px; padding: 3px 7px; }
 }
-@media (prefers-reduced-motion: reduce) { #view { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #view { transition: none; } #still, #still * { animation: none !important; } }

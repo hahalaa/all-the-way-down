@@ -96,6 +96,8 @@ const COUNT = 1100;
 
 export function buildTransistor(clock: { value: number }): World & {
   pose(c: { fold: number; volts: number }, dt: number, close: number): void;
+  /** Where each named part is now. */
+  outlines(): Record<'gate' | 'source' | 'drain' | 'silicon', THREE.Box3>;
 } {
   const scene = new THREE.Scene();
   const fog = new THREE.Fog('#000', 30, 420);
@@ -298,5 +300,9 @@ export function buildTransistor(clock: { value: number }): World & {
   const resize = () => (dots.uniforms.uPx.value = innerHeight * Math.min(devicePixelRatio, 2) * 1.74);
   addEventListener('resize', resize);
   resize();
-  return { scene, anchor: { at: new THREE.Vector3(), turn: new THREE.Quaternion(), scale: 1e-7 }, near: [2600, 700], pose };
+  const outlines = () => {
+    const around = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o, true);
+    return { gate: around(gateWire), source: around(plugs[0]), drain: around(plugs[1]), silicon: around(body.mesh) };
+  };
+  return { scene, outlines, anchor: { at: new THREE.Vector3(), turn: new THREE.Quaternion(), scale: 1e-7 }, near: [2600, 700], pose };
 }

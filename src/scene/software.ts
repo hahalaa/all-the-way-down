@@ -35,7 +35,7 @@ export function buildSystem(parent: THREE.Object3D) {
   });
   const slip = (ink: [string, string], base: [string, string], lit: [number, number]) =>
     printed(atlas, { base, r: ink, g: ink, b: ink }, { rough: 0.8, lit });
-  const plain = slip(['#a9b9cc', '#4a3324'], ['#141e2c', '#ecd9b2'], [0.55, 0]);
+  const plain = slip(['#a9b9cc', '#1e1008'], ['#141e2c', '#ecd9b2'], [0.55, 0]);
   const chosen = slip(['#ffffff', '#fff1dc'], ['#b3163c', LETTER.day], [0.55, 0]);
   const kernel = slip(['#000000', '#2e1a08'], ['#5f9ad8', '#eaa63e'], [0, 0]);
   const slips = names.map((_, i) => {

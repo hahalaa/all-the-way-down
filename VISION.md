@@ -170,7 +170,7 @@ Free exploration is where most time will be spent, so it matters as much as the 
 
 Everything is told through short on-screen text, with no voiceover. The words are warm and concrete, say the interesting thing first, and never fill a panel just because the panel is there.
 
-Two small instruments are always visible: a **ruler** that shows the current scale against something familiar, and a **clock** that shows how far time has been slowed.
+A small **ruler** is always visible and shows the current scale against something familiar. Where a scene is in slow motion, a line beneath it says so in plain words, such as "Slow motion: 200 times slower than real life". Other scenes have no such line.
 
 ## 5. How it looks
 

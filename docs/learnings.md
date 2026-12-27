@@ -13,3 +13,10 @@
 - Ink colours are mixed in linear light, where a 20% tint over a dark card is already bright. At night `printed` makes faint ink fainter, or white words on a tinted band drop to 2:1 contrast.
 - To find edges from depth, compare one over depth. It changes evenly across a flat surface, while depth itself bends and draws false lines on distant floors.
 - Every scene needs its own clock. With one shared clock, the scene being left was given the next scene's negative time and jumped back to its first frame on the way out.
+- Call `renderer.compileAsync` only after `scene.environment` is set. Adding the reflection map changes every surface shader, so anything compiled earlier is thrown away and compiled again, one at a time, in the first frame.
+- three.js compiles its shadow shader on the first shadow draw, with the page waiting. Compile a `MeshDepthMaterial` with the same side and textures first, and the shadow draw finds it ready.
+- A compiled shader still costs 40 to 50 ms the first time it draws. Draw each one once into a tiny hidden target before the visitor sees the scene.
+- The browser compiles shaders of its own to repaint the page, and they wait behind the site's. With 60 queued, pressing a button froze the page for a second; with six, for up to a quarter of a second. Keep four compiling at a time.
+- macOS keeps compiled shaders between runs, even for a new browser profile, so a second measurement of a "first load" is several times too fast. Add a unique comment to every shader when measuring.
+- A graphics chip slows down when it has little to do, so the time for one frame swings by a third between runs. A start-up speed check can only catch devices that are clearly too slow. Start at a sharpness known to suit a typical laptop.
+- Prefix long browser runs with `caffeinate -dimsu`. When the Mac sleeps, the page's clock stops too, and the run looks like a page that never finishes loading.

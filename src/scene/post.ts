@@ -134,6 +134,21 @@ export class Post {
     this.quad.frustumCulled = false;
   }
 
+  /** Compile every pass, then draw each once. `settle` waits for the graphics chip in between. */
+  async prepare(settle: () => Promise<void>): Promise<void> {
+    const { aoPass, joinPass, blurPass, downPass, upPass, finalPass } = this;
+    const passes = [[aoPass, this.ao], [joinPass, this.hdr], [blurPass, this.blur], [downPass, this.bloom[0]], [upPass, this.bloom[0]], [finalPass, null]] as const;
+    await Promise.all(passes.map(([m, to]) => {
+      this.quad.material = m;
+      this.renderer.setRenderTarget(to);
+      return this.renderer.compileAsync(this.quad, this.cam);
+    }));
+    for (const [m, to] of passes) {
+      this.draw(m, to);
+      await settle();
+    }
+  }
+
   resize(w: number, h: number): void {
     for (const t of [this.a, this.b, this.hdr]) t.setSize(w, h);
     this.ao.setSize(w >> 1, h >> 1);

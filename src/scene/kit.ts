@@ -64,18 +64,24 @@ export function copies(parent: Parent, g: THREE.BufferGeometry, m: THREE.Materia
 
 export const unitBox = new THREE.BoxGeometry(1, 1, 1);
 
+export function groupBy<K, T>(list: T[], key: (v: T) => K): Map<K, T[]> {
+  const by = new Map<K, T[]>();
+  for (const v of list) {
+    const k = key(v);
+    by.set(k, [...(by.get(k) ?? []), v]);
+  }
+  return by;
+}
+
 /** Join every plain mesh in a finished group into one mesh per material. Use it on anything that never moves apart. */
 export function bake<T extends THREE.Object3D>(group: T): T {
   group.updateMatrixWorld(true);
   const inverse = group.matrixWorld.clone().invert();
-  const by = new Map<THREE.Material, THREE.Mesh[]>();
+  const loose: THREE.Mesh[] = [];
   group.traverse((o) => {
-    if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) {
-      const m = o.material as THREE.Material;
-      by.set(m, [...(by.get(m) ?? []), o]);
-    }
+    if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) loose.push(o);
   });
-  for (const [m, list] of by) {
+  for (const [m, list] of groupBy(loose, (o) => o.material as THREE.Material)) {
     if (list.length < 2) continue;
     const parts = list.map((o) => {
       const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
@@ -117,6 +123,17 @@ export function canvas(w: number, h: number, draw: (c: CanvasRenderingContext2D)
 /** A flat rectangle whose texture is upright when seen from +z. */
 export function sheet(parent: Parent, m: THREE.Material, at: V3, w: number, h: number, turn?: V3): THREE.Mesh {
   return mesh(parent, new THREE.PlaneGeometry(w, h), m, at, turn);
+}
+
+/** Let the page answer the visitor before carrying on. */
+export const breathe = (): Promise<void> => new Promise((r) => setTimeout(r));
+
+/** The eight corners of a box, in the world that holds `space`. */
+export function corners(b: THREE.Box3, space?: THREE.Object3D): THREE.Vector3[] {
+  return Array.from({ length: 8 }, (_, i) => {
+    const v = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z);
+    return space ? space.localToWorld(v) : v;
+  });
 }
 
 export const clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));

@@ -1,8 +1,8 @@
 /** The director: puts the worlds together and says what each stop looks like and what moves there. */
 import * as THREE from 'three';
 import { dataColor, glow, mats, mix, signal, theme } from './look';
-import { clamp, ramp, tube, type V3 } from './kit';
-import { Stage, type Free, type Shot, type World } from './stage';
+import { breathe, clamp, corners, ramp, tube, type V3 } from './kit';
+import { Stage, type Quality, type Shot, type World } from './stage';
 import { buildComputer, CPU, STICK, STICKS } from './computer';
 import { buildRoom, SCREEN } from './room';
 import { BLOCKS, buildProcessor } from './processor';
@@ -12,6 +12,7 @@ import { buildCells } from './cells';
 import { NotesApp, REGIONS, takeJourney, type Journey } from '../model/app';
 import { PARTS, type StopId } from '../content/stops';
 import { SUPPLY } from '../model/logic';
+import { DESK, shapeOf, type Free } from '../content/desk';
 
 /** Everything that opens, lifts or appears, from 0 to 1. */
 const REST = { key: 0, door: 0, cooler: 0, lid: 0, turn: 0, rise: 0, system: 0, heap: 0, lens: 0, chip: 0, quiet: 0 };
@@ -29,7 +30,29 @@ const STATES: Record<StopId, Partial<Moves>> = {
 };
 const CASE_TURN = -0.6;
 
-type Label = { id: string; text: string; at: THREE.Vector3 };
+/** `part` is what the name belongs to, as the corners of one or more boxes. */
+type Label = { id: string; text: string; at: THREE.Vector3; part: THREE.Vector3[][] };
+
+/** Everything that takes time to build, one part at a time so the page can answer in between. */
+async function buildParts() {
+  const scene = new THREE.Scene(), clock = { value: 0 };
+  const room = await buildRoom(scene, clock);
+  await breathe();
+  const pc = await buildComputer();
+  await breathe();
+  const cpu = buildProcessor(pc.inside, CPU);
+  await breathe();
+  const system = buildSystem(pc.inside), heap = buildHeap(pc.inside);
+  await breathe();
+  const lens = buildLens(pc.inside, clock);
+  await breathe();
+  const transistor = buildTransistor(clock);
+  await breathe();
+  const cells = buildCells();
+  await breathe();
+  return { scene, clock, room, pc, cpu, system, heap, lens, transistor, cells };
+}
+type Parts = Awaited<ReturnType<typeof buildParts>>;
 
 export class Director {
   readonly stage: Stage;
@@ -43,9 +66,9 @@ export class Director {
   volts: number | undefined;
   fold: number | undefined;
   readonly now = { volts: 0, fold: 0 };
-  private clock = { value: 0 };
+  private clock;
   private room;
-  private pc = buildComputer();
+  private pc;
   private cpu;
   private system;
   private heap;
@@ -69,9 +92,13 @@ export class Director {
   private spin = 0;
   private spark;
 
-  constructor(canvas: HTMLCanvasElement, quality: { pixels: number; fine: boolean }) {
-    const scene = new THREE.Scene();
-    this.room = buildRoom(scene, this.clock);
+  static async build(canvas: HTMLCanvasElement, quality: Quality): Promise<Director> {
+    return new Director(canvas, quality, await buildParts());
+  }
+
+  private constructor(canvas: HTMLCanvasElement, quality: Quality, parts: Parts) {
+    const { scene } = parts;
+    ({ clock: this.clock, room: this.room, pc: this.pc, cpu: this.cpu, system: this.system, heap: this.heap, lens: this.lens, transistor: this.transistor, cells: this.cells } = parts);
     this.pc.group.position.set(3.35, 1.37, -0.9);
     this.pc.group.rotation.y = CASE_TURN;
     scene.add(this.pc.group);
@@ -83,10 +110,6 @@ export class Director {
     tube(scene, mats.cable, video, 0.036);
     this.toScreen = tube(scene, signal(dataColor, 0.7), [back(1.6, 1.24, 0.9), back(0.3, 1.24, 0.9), back(-0.1, 1.1, 0.7), ...video], 0.042);
     this.toScreen.castShadow = this.toScreen.receiveShadow = false;
-    this.cpu = buildProcessor(this.pc.inside, CPU);
-    this.system = buildSystem(this.pc.inside);
-    this.heap = buildHeap(this.pc.inside);
-    this.lens = buildLens(this.pc.inside, this.clock);
     this.system.group.position.set(1.12, 1.95, 1.25);
     this.heap.group.position.set(1.2, 1.95, 1.35);
     this.lens.group.position.set(1.2, 1.95, 1.35);
@@ -95,8 +118,6 @@ export class Director {
     spark.position.set(CPU[0] - 0.16, CPU[1] + 0.2, 0.32);
     this.pc.inside.add(spark);
     this.spark = spark;
-    this.transistor = buildTransistor(this.clock);
-    this.cells = buildCells();
     const home = { at: new THREE.Vector3(), turn: new THREE.Quaternion(), scale: 1 };
     this.worlds = { desk: { scene, anchor: home, near: [1, 1] }, switch: this.transistor, cells: this.cells };
     this.stage = new Stage(canvas, this.worlds, quality);
@@ -117,7 +138,7 @@ export class Director {
   }
 
   resize(w: number, h: number, free: Free): void {
-    this.landscape = w * free.w > 620 && w * free.w > h * free.h * 0.8;
+    this.landscape = shapeOf(w, h, free) === 'wide';
     this.anchor();
     // Re-aim first: the arrangement itself depends on the window's shape.
     this.stage.resize(w, h, free);
@@ -157,8 +178,8 @@ export class Director {
     switch (stop) {
       case 'desk':
       case 'return':
-        return L ? { world: 'desk', at: v(0.5, 2.25, -0.4), yaw: 0.05, pitch: 0.13, w: 12.7, h: 7.4, aperture: 0.7 }
-          : { world: 'desk', at: v(-1.35, 2.2, -0.4), yaw: 0.1, pitch: 0.16, w: 6.5, h: 7.2, aperture: 0.7 };
+        return L ? { world: 'desk', at: v(0.5, 2.25, -0.4), yaw: 0.05, pitch: 0.13, ...DESK.wide, aperture: 0.7 }
+          : { world: 'desk', at: v(-1.35, 2.2, -0.4), yaw: 0.1, pitch: 0.16, ...DESK.tall, aperture: 0.7 };
       case 'key':
         return { world: 'desk', at: this.room.keyboard.where(this.journey.letter, 1).add(v(0, -0.12, 0)), yaw: 0.42, pitch: 0.2, w: 0.62, h: 0.58, aperture: 0.8 };
       case 'computer':
@@ -170,7 +191,7 @@ export class Director {
         return { world: 'desk', at, yaw: CASE_TURN + 0.16, pitch: 0.58, w: L ? 0.082 : 0.048, h: L ? 0.05 : 0.066, aperture: 0.75 };
       }
       case 'transistor':
-        return { world: 'switch', at: v(0, 0.3, 0), yaw: 0.78, pitch: 0.36, w: 13, h: L ? 14 : 16.5, aperture: 0.55 };
+        return { world: 'switch', at: v(0, L ? 0.3 : 1, 0), yaw: 0.78, pitch: 0.36, w: 13, h: L ? 14 : 16.5, aperture: 0.55 };
       case 'heap': {
         const [w, h] = this.heap.size(L);
         return board(1.2, 1.95, 1.35, w + 0.12, h + 0.1, L ? 0.14 : 0.08, L ? 0.2 : 0.1, 1.2);
@@ -223,16 +244,18 @@ export class Director {
     return length;
   }
 
-  /** Prepare one stop while the visitor is still looking at the desk. */
-  warm(stop: StopId): void {
+  /** Get every stop ready out of sight, in small steps, so that nothing stalls once the picture is live. */
+  async prepare(): Promise<void> {
     const { stop: was, moves, time } = this;
-    this.stop = stop;
-    this.time = 60;
-    this.moves = { ...REST, ...STATES[stop] };
-    this.apply(0);
-    this.stage.warm(this.shot());
+    for (const stop of Object.keys(STATES) as StopId[]) {
+      // Some cards are only drawn when their stop is first set up.
+      Object.assign(this, { stop, time: 60, moves: { ...REST, ...STATES[stop] } });
+      this.apply(0);
+      await breathe();
+    }
     Object.assign(this, { stop: was, moves, time });
     this.apply(0);
+    await this.stage.prepare();
   }
 
   /** The visitor works the switch. From then on it no longer plays by itself. */
@@ -296,7 +319,7 @@ export class Director {
     const c = m.cooler, side = ramp(c, 0.3, 1);
     pc.cooler.position.set(mix(CPU[0], 3.75, side), mix(CPU[1], -1.33, ramp(c, 0.35, 1)), mix(0, 1.9, ramp(c, 0, 0.5)) + 1.6 * side);
     pc.cooler.rotation.set((-Math.PI / 2) * side, 0, 0.5 * side);
-    for (const f of pc.fans) (f.userData.spin as THREE.Object3D).rotation.z = stop === 'desk' || stop === 'return' ? this.spin * 9 : this.spin * 0.25;
+    for (const f of pc.fans) (f.userData.spin as THREE.Object3D).rotation.z = ['desk', 'computer', 'return'].includes(stop) ? this.spin * 9 : this.spin * 0.25;
 
     // How completely the camera has left the desk's scale, for things that should not hang in the way of a dive.
     const close = clamp((Math.log(3e-5) - Math.log(near)) / (Math.log(3e-5) - Math.log(4e-6)));
@@ -333,6 +356,13 @@ export class Director {
     m.color.copy(dataColor.value).multiplyScalar(glow.value * (0.45 + 0.4 * Math.sin(t * 5)));
   }
 
+  /** What no name may cover, as the corners of boxes. */
+  uncovered(): THREE.Vector3[][] {
+    if (this.stop === 'processor') return this.cpu.words();
+    // The frame around one pixel is smaller than its name.
+    return this.stop === 'pixel' ? [corners(new THREE.Box3().setFromObject(this.room.monitor.ring, true))] : [];
+  }
+
   /** Names to show at this stop, with where each one points. */
   labels(): Label[] {
     const at = this.onBoard.bind(this);
@@ -343,20 +373,20 @@ export class Director {
           cooler: at(CPU[0], CPU[1] + 0.35, 1.55), memory: at(STICKS[0], STICK.y + 0.6, 0.38), graphics: at(1.0, 1.0, 1.32), drive: at(0.9, 0.265, 0.05),
           chipset: at(1.95, 0.5, 0.1), power: at(0.62, -0.8, 1.7), fans: at(3.84, 1.5, 1.4),
         };
-        return PARTS.map((p) => ({ id: p.id, text: p.name, at: spots[p.id] }));
+        return PARTS.map((p) => ({ id: p.id, text: p.name, at: spots[p.id], part: this.pc.outlines[p.id].map((b) => corners(b, this.pc.inside)) }));
       }
       case 'processor':
-        return this.time > 0.6 && this.stage.scaleOf > 1.5e-5 ? BLOCKS.map((b) => ({ id: b.name, text: b.name, at: this.cpu.blockAt(b.name) })) : [];
+        return this.time > 0.6 && this.stage.scaleOf > 1.5e-5 ? BLOCKS.map((b) => ({ id: b.name, text: b.name, at: this.cpu.blockAt(b.name), part: [this.cpu.outline(b.name)] })) : [];
       case 'transistor': {
         const p = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-        const f = this.now.fold;
+        const f = this.now.fold, where = this.transistor.outlines();
         return [
-          { id: 'gate', text: 'Gate', at: p(mix(-3.9, 0, f), mix(4.3, 7.4, f), 0) }, { id: 'source', text: 'Source', at: p(mix(-2.9, 0, f), mix(2.5, 6.1, f), -2.85) },
-          { id: 'drain', text: 'Drain', at: p(mix(-2.9, 0, f), mix(2.5, 6.1, f), 2.85) }, { id: 'silicon', text: 'Silicon', at: p(mix(3.6, 0.35, f), mix(-2.4, -3.4, f), 3.9) },
+          { id: 'gate', text: 'Gate', at: p(mix(-3.9, 0, f), mix(4.3, 7.4, f), 0), part: [corners(where.gate)] }, { id: 'source', text: 'Source', at: p(mix(-2.9, 0, f), mix(2.5, 6.1, f), -2.85), part: [corners(where.source)] },
+          { id: 'drain', text: 'Drain', at: p(mix(-2.9, 0, f), mix(2.5, 6.1, f), 2.85), part: [corners(where.drain)] }, { id: 'silicon', text: 'Silicon', at: p(mix(3.6, 0.35, f), mix(-2.4, -3.4, f), 3.9), part: [corners(where.silicon)] },
         ];
       }
       case 'pixel':
-        return this.time > 1.4 ? [{ id: 'pixel', text: 'One pixel', at: this.pixel.clone().add(new THREE.Vector3(0, 0.0015, 0)) }] : [];
+        return this.time > 1.4 ? [{ id: 'pixel', text: 'One pixel', at: this.pixel.clone().add(new THREE.Vector3(0, 0.0015, 0)), part: [] }] : [];
       default:
         return [];
     }

@@ -1,8 +1,9 @@
 /** Renders the worlds: one camera path runs from the desk to a transistor, and each world draws its own part of it. */
 import * as THREE from 'three';
 import { mix, onTheme, theme } from './look';
-import { clamp, ramp } from './kit';
+import { breathe, clamp, groupBy, ramp } from './kit';
 import { Post } from './post';
+import { FOV, HALF_VIEW, type Free } from '../content/desk';
 
 type WorldName = 'desk' | 'switch' | 'cells';
 
@@ -25,11 +26,14 @@ export type Shot = {
   aperture?: number;
 };
 
-/** The part of the window that no text covers, as fractions. */
-export type Free = { x: number; y: number; w: number; h: number };
 type Pose = { at: THREE.Vector3; turn: THREE.Quaternion; dist: number; aperture: number };
 
-const FOV = 32;
+/** `pixels` is the most device pixels to draw for each CSS pixel; `fine` adds contact shadows and focus. */
+export type Quality = { pixels: number; fine: boolean };
+
+/** Where things wait while the stage gets ready: seen by no camera, or only by the lights. */
+const HIDDEN = 1, SHADOW = 2;
+type Program = { isReady(): boolean };
 
 /** Light for reflections, painted as a simple room of glowing panels. */
 class Surroundings {
@@ -37,7 +41,7 @@ class Surroundings {
   private target: THREE.WebGLRenderTarget | undefined;
   private done = -1;
   private pmrem: THREE.PMREMGenerator;
-  constructor(renderer: THREE.WebGLRenderer, private worlds: World[]) {
+  constructor(private renderer: THREE.WebGLRenderer, private worlds: World[]) {
     this.pmrem = new THREE.PMREMGenerator(renderer);
     const panel = (night: [string, number], day: [string, number], at: [number, number, number], size: [number, number, number], side: THREE.Side = THREE.FrontSide) => {
       const m = new THREE.MeshBasicMaterial({ side });
@@ -55,15 +59,47 @@ class Surroundings {
     panel(['#9db6de', 5.5], ['#f3f0e4', 4.2], [3, 6.8, 3], [7, 0.2, 2.2]);
     panel(['#3f5a86', 3.2], ['#dfe2cf', 2.4], [9.8, 1, 3], [0.2, 7, 2.2]);
   }
+  /**
+   * The generator waits for each of its shaders in turn. Run it once with drawing swapped for compiling, and they compile side by side.
+   * The empty result stands in for the real one, so the shaders that will use it can be compiled at the same time.
+   */
+  async rehearse(settle: () => Promise<void>): Promise<void> {
+    const { renderer } = this, draw = renderer.render, ready: Promise<unknown>[] = [], first = new Map<unknown, () => void>();
+    renderer.render = (s, c) => {
+      const { material } = s as unknown as THREE.Mesh;
+      ready.push(renderer.compileAsync(s, c));
+      first.set(material, () => {
+        Object.assign(s, { material });
+        renderer.render(s, c);
+      });
+    };
+    try {
+      this.paint();
+    } finally {
+      renderer.render = draw;
+    }
+    await Promise.all(ready);
+    const spare = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    for (const once of first.values()) {
+      renderer.setRenderTarget(spare);
+      once();
+      await settle();
+    }
+    spare.dispose();
+    this.refresh();
+  }
+  private paint(): void {
+    const old = this.target;
+    this.target = this.pmrem.fromScene(this.scene, 0.02);
+    for (const w of this.worlds) w.scene.environment = this.target.texture;
+    old?.dispose();
+  }
   /** Repainting the reflections costs a few milliseconds, so it happens in steps while the light changes. */
   refresh(): void {
     const step = Math.round(theme.t * 12) / 12;
     if (step === this.done) return;
     this.done = step;
-    const old = this.target;
-    this.target = this.pmrem.fromScene(this.scene, 0.02);
-    for (const w of this.worlds) w.scene.environment = this.target.texture;
-    old?.dispose();
+    this.paint();
   }
 }
 
@@ -86,6 +122,8 @@ export class Stage {
   private eased = { yaw: 0, pitch: 0, zoom: 0 };
   /** Reduced motion: hold the old picture and dissolve to the new one. */
   private dissolve = 0;
+  /** The difference between this camera and the one that took the still, easing away once the live picture has replaced it. */
+  private carry = { stretch: 1, x: 0, y: 0, left: 0 };
   private w = 1;
   private h = 1;
   scaleOf = 1;
@@ -93,7 +131,7 @@ export class Stage {
   still = false;
   private lightAt = -1;
 
-  constructor(canvas: HTMLCanvasElement, private worlds: Record<WorldName, World>, private quality: { pixels: number; fine: boolean }) {
+  constructor(canvas: HTMLCanvasElement, private worlds: Record<WorldName, World>, private quality: Quality) {
     // Without a working graphics chip this fails, and the visitor gets the illustrated page instead of a slideshow.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, failIfMajorPerformanceCaveat: true });
     this.renderer.info.autoReset = false;
@@ -122,28 +160,42 @@ export class Stage {
       const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
       this.post.resize(size.x, size.y);
     }
-    for (const c of [this.camera, this.child]) {
-      c.aspect = w / h;
-      c.setViewOffset(w, h, (0.5 - (free.x + free.w / 2)) * w, (0.5 - (free.y + free.h / 2)) * h, w, h);
-    }
+    this.aim();
     this.post.finalPass.uniforms.uCentre.value.set(free.x + free.w / 2, 1 - (free.y + free.h / 2));
     if (this.shot && !this.length) this.pose = this.solve(this.shot);
     else if (this.shot) this.to = this.solve(this.shot);
   }
 
+  private aim(): void {
+    const { w, h, free, carry } = this, k = ramp(carry.left, 0, 1);
+    for (const c of [this.camera, this.child]) {
+      c.aspect = w / h;
+      c.setViewOffset(w, h, (0.5 - (free.x + free.w / 2)) * w - carry.x * k, (0.5 - (free.y + free.h / 2)) * h - carry.y * k, w, h);
+    }
+  }
+
+  /**
+   * Stand exactly where the still picture was taken from, so the live picture can replace it unseen.
+   * `from` is that camera's distance, `unit` the size of 10 cm in CSS pixels now, and `x` and `y` how far the middle has moved.
+   */
+  replaceStill(from: number, unit: number, x: number, y: number): void {
+    this.pose = { ...this.pose, dist: this.h / (2 * HALF_VIEW * unit) };
+    this.carry = { stretch: from / this.pose.dist, x, y, left: 1 };
+    this.aim();
+  }
+
   /** Draw at a lower resolution when the device cannot keep up. */
   soften(): void {
     const q = this.quality, pixels = Math.min(q.pixels, window.devicePixelRatio);
-    // Sharpness first, down to one pixel per pixel; then contact shadows and focus; then sharpness again.
-    if (pixels <= 1 && q.fine) q.fine = false;
+    // A little sharpness first; then contact shadows and focus, which are more of the look; then sharpness again.
+    if (pixels <= 0.85 && q.fine) q.fine = false;
     else q.pixels = Math.max(pixels > 1 ? 1 : 0.7, pixels * 0.85);
     this.resize(this.w, this.h, this.free);
   }
 
   private solve(s: Shot): Pose {
     const { at, turn, scale } = this.worlds[s.world].anchor;
-    const tan = Math.tan((FOV * Math.PI) / 360);
-    const dist = Math.max(s.h / (2 * tan * this.free.h), s.w / (2 * tan * (this.w / this.h) * this.free.w));
+    const dist = Math.max(s.h / (2 * HALF_VIEW * this.free.h), s.w / (2 * HALF_VIEW * (this.w / this.h) * this.free.w));
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-s.pitch, s.yaw, 0, 'YXZ'));
     return {
       at: s.at.clone().multiplyScalar(scale).applyQuaternion(turn).add(at),
@@ -175,17 +227,127 @@ export class Stage {
     return this.length;
   }
 
-  /** Compile every shader in the background. */
-  async compile(): Promise<void> {
-    this.renderer.setRenderTarget(this.post.a);
-    await Promise.all(Object.values(this.worlds).map((w) => this.renderer.compileAsync(w.scene, this.camera)));
+  /** Until the graphics chip and then the page have caught up. Otherwise work piles up and the page stops answering. */
+  settle(): Promise<void> {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext, mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!;
+    gl.flush();
+    return new Promise((done) => {
+      const look = () => {
+        if (gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED) return void setTimeout(look, 1);
+        gl.deleteSync(mark);
+        // The page draws nothing in a hidden tab, so there is nothing to wait for.
+        if (document.hidden) done();
+        else requestAnimationFrame(() => done());
+      };
+      look();
+    });
   }
 
-  /** Draw a shot out of sight, so its shaders and shapes are ready before anyone goes there. */
-  warm(s: Shot): void {
-    this.renderer.shadowMap.needsUpdate = true;
-    this.draw(this.solve(s), this.post.b);
-    this.still = false;
+  /**
+   * Compile every shader side by side, then draw everything once into a single pixel, one shader at a time.
+   * The first draw with a shader costs far more than the rest, and this is where a stall can be spread out.
+   */
+  async prepare(): Promise<void> {
+    const { renderer, post, camera } = this, undo: (() => void)[] = [];
+    post.a.scissor.set(0, 0, 1, 1);
+    post.a.scissorTest = true;
+    const draw = async (scene: THREE.Scene, list: THREE.Object3D[], layer: number) => {
+      for (const o of list) o.layers.set(layer);
+      renderer.setRenderTarget(post.a);
+      renderer.render(scene, camera);
+      for (const o of list) o.layers.set(HIDDEN);
+      await this.settle();
+    };
+    const scenes = Object.values(this.worlds).map(({ scene }) => {
+      const all: (THREE.Mesh | THREE.Points)[] = [], lights: THREE.LightShadow[] = [];
+      scene.traverse((o) => {
+        const { visible, frustumCulled } = o;
+        undo.push(() => Object.assign(o, { visible, frustumCulled }));
+        o.visible = true;
+        o.frustumCulled = false;
+        if (o instanceof THREE.SpotLight || o instanceof THREE.DirectionalLight) lights.push(o.shadow);
+        if (!(o instanceof THREE.Mesh || o instanceof THREE.Points)) return;
+        all.push(o);
+        o.layers.set(HIDDEN);
+        undo.push(() => o.layers.set(0));
+      });
+      for (const l of lights) {
+        l.camera.layers.set(SHADOW);
+        undo.push(() => {
+          l.camera.layers.set(0);
+          l.needsUpdate = true;
+        });
+      }
+      return { scene, all, lights };
+    });
+    // Shadows first, while nothing else is waiting to compile.
+    for (const { scene, all, lights } of scenes) {
+      const casters = groupBy(all.filter((o) => o.castShadow), (o) => {
+        const { side, map, alphaMap } = o.material as THREE.MeshStandardMaterial;
+        return [o instanceof THREE.InstancedMesh, side, !!map, !!alphaMap].join();
+      });
+      // three.js draws shadows with a material of its own and compiles it on first use, with the page waiting. An equal one compiled now is shared.
+      await Promise.all([...casters.values()].map(([o]) => {
+        const own = o.material as THREE.MeshStandardMaterial, { map, alphaMap, alphaTest } = own;
+        renderer.setRenderTarget(post.a);
+        o.material = new THREE.MeshDepthMaterial({ map, alphaMap, alphaTest, side: [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide][own.side] });
+        const ready = renderer.compileAsync(o, camera, scene);
+        o.material = own;
+        return ready;
+      }));
+      for (const kind of casters.values()) for (let i = 0; i < kind.length; i += 60) {
+        const list = kind.slice(i, i + 60);
+        renderer.shadowMap.needsUpdate = true;
+        for (const l of lights) l.needsUpdate = true;
+        await draw(scene, list, SHADOW);
+      }
+    }
+    // Surfaces are compiled for a room with reflections, so that room has to exist first.
+    const reflections = this.around.rehearse(() => this.settle());
+    const batches: { scene: THREE.Scene; program: Program; list: THREE.Object3D[] }[] = [];
+    let since = performance.now();
+    for (const { scene, all } of scenes) {
+      const by = new Map<Program, THREE.Object3D[]>();
+      for (const o of all) {
+        renderer.setRenderTarget(post.a);
+        renderer.compile(o, camera, scene);
+        const { currentProgram: program } = renderer.properties.get(o.material) as { currentProgram: Program };
+        if (!by.has(program)) batches.push({ scene, program, list: by.set(program, []).get(program)! });
+        by.get(program)!.push(o);
+        // The browser needs shaders of its own to draw the page, and a long queue here would hold them up for a second.
+        while (batches.filter((b) => !b.program.isReady()).length > 3) await breathe();
+        if (performance.now() - since < 12) continue;
+        await breathe();
+        since = performance.now();
+      }
+    }
+    await reflections;
+    await this.settle();
+    for (const { scene, program, list } of batches) {
+      while (!program.isReady()) await breathe();
+      await draw(scene, list, 0);
+    }
+    for (const f of undo) f();
+    post.a.scissorTest = false;
+    await post.prepare(() => this.settle());
+    this.frame(0, 0);
+    await this.settle();
+    // Start at a sharpness this device can keep up with.
+    const gl = renderer.getContext();
+    for (let tries = 0; tries < 8; tries++) {
+      let best = Infinity;
+      for (let i = 0; i < 8; i++) {
+        const from = performance.now();
+        this.still = false;
+        this.frame(0, 0);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        best = Math.min(best, performance.now() - from);
+        await breathe();
+      }
+      // A frame has 16.7 ms. Leave some of it for everything else the device is doing.
+      if (best < 14) break;
+      this.soften();
+    }
   }
 
   get flying(): boolean {
@@ -194,6 +356,10 @@ export class Stage {
 
   private advance(dt: number): void {
     for (const k of ['yaw', 'pitch', 'zoom'] as const) this.eased[k] += (this.look[k] - this.eased[k]) * (1 - Math.exp(-dt * 9));
+    if (this.carry.left > 0) {
+      this.carry.left = Math.max(0, this.carry.left - dt / 2.4);
+      this.aim();
+    }
     if (this.dissolve > 0) this.dissolve = Math.max(0, this.dissolve - dt / 0.7);
     if (!this.length || !this.from || !this.to) return;
     this.clock = Math.min(this.length, this.clock + dt);
@@ -229,7 +395,9 @@ export class Stage {
     const { at, turn, scale } = w.anchor;
     const swing = new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.eased.pitch, this.eased.yaw, 0, 'YXZ'));
     const back = p.turn.clone().multiply(swing);
-    const dist = p.dist * Math.exp(this.eased.zoom);
+    // From further away through a longer lens, the subject keeps its size.
+    cam.zoom = 1 + (this.carry.stretch - 1) * ramp(this.carry.left, 0, 1);
+    const dist = p.dist * Math.exp(this.eased.zoom) * cam.zoom;
     const undo = turn.clone().invert();
     cam.quaternion.copy(undo).multiply(back);
     // Subtract the anchor first: at this depth the difference is all that matters.
@@ -296,7 +464,7 @@ export class Stage {
     const u = this.post.finalPass.uniforms;
     const r = this.draw(this.pose, this.post.a);
     if (this.dissolve > 0) Object.assign(r, { mix: this.dissolve, second: this.post.b.texture });
-    this.scaleOf = (this.pose.dist * Math.exp(this.eased.zoom) * 2 * Math.tan((FOV * Math.PI) / 360)) / this.h;
+    this.scaleOf = (this.pose.dist * Math.exp(this.eased.zoom) * 2 * HALF_VIEW) / this.h;
     u.uDay.value = theme.t;
     u.uTime.value = time;
     u.uExposure.value = mix(1.95, 0.84, theme.t);

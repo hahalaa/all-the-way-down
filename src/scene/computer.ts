@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { dataColor, mats, mix, onTheme, printed, signal } from './look';
-import { bake, box, BLUE, canvas, copies, GREEN, mesh, MONO, put, RED, rod, seeded, sheet, tube, unitBox, type Spot, type V3 } from './kit';
+import { bake, box, breathe, BLUE, canvas, copies, GREEN, mesh, MONO, put, RED, rod, seeded, sheet, tube, unitBox, type Spot, type V3 } from './kit';
 
 const BOARD = { w: 2.44, h: 3.05 };
 export const CPU: V3 = [0.98, 2.12, 0];
@@ -381,7 +381,7 @@ function cables(inside: THREE.Object3D): void {
 const lightStrip = new THREE.MeshBasicMaterial();
 onTheme((t) => lightStrip.color.setRGB(mix(3.2, 0.9, t), mix(3.6, 0.85, t), mix(4.4, 0.7, t)));
 
-export function buildComputer() {
+export async function buildComputer() {
   const group = new THREE.Group();
   const inside = put(group, new THREE.Group());
 
@@ -465,6 +465,7 @@ export function buildComputer() {
   copies(board, unitBox, mats.gold, contacts);
   bake(board);
 
+  await breathe();
   // --- Parts that lift out
   const cool = put(inside, cooler(), [cx, cy, 0]);
   const sticks = STICKS.map((x) => {
@@ -477,6 +478,7 @@ export function buildComputer() {
   });
   const card = put(inside, graphicsCard(), [-0.02, 1.2, 0.06]);
 
+  await breathe();
   // --- The case
   const shell = put(group, new THREE.Group());
   const X0 = -0.2, X1 = 4.1, Y0 = -1.25, Y1 = 3.5, Z0 = -0.35, Z1 = 1.86;
@@ -548,5 +550,13 @@ export function buildComputer() {
     interrupt: path([[1.8, 0.8, 0.02], [1.56, 1.02, 0.012], [1.55, 1.3, 0.012], [1.24, 1.66, 0.012], [1.2, 1.92, 0.012], [1.12, 2.0, 0.04]]),
   };
 
-  return { group, inside, board, lights, cooler: cool, sticks, card, door, paths, fans: [...fans, ...(cool.userData.fans as THREE.Object3D[]), ...(card.userData.fans as THREE.Object3D[])] };
+  // Where each named part is, so that names stay off the others. Measured before anything has moved.
+  const around = (...list: THREE.Object3D[]) => list.reduce((b, o) => b.expandByObject(o), new THREE.Box3());
+  const block = (...v: [number, number, number, number, number, number]) => new THREE.Box3(new THREE.Vector3(v[0], v[1], v[2]), new THREE.Vector3(v[3], v[4], v[5]));
+  const outlines = {
+    cooler: [around(cool)], memory: [around(...sticks.map((s) => s.group))], graphics: [around(card)], drive: [block(0.3, 0.15, 0, 1.14, 0.38, 0.05)],
+    chipset: [block(1.69, 0.31, 0, 2.21, 0.83, 0.1)], power: [block(-0.08, -1.19, 0.2, 1.32, -0.39, 1.7)], fans: [around(...fans.slice(0, 3)), around(fans[3])],
+  };
+
+  return { group, inside, board, lights, outlines, cooler: cool, sticks, card, door, paths, fans: [...fans, ...(cool.userData.fans as THREE.Object3D[]), ...(card.userData.fans as THREE.Object3D[])] };
 }

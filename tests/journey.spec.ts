@@ -96,13 +96,97 @@ test('a damaged link opens the start, and a good one opens its stop', async ({ p
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
 });
 
-test('sources open and close', async ({ page }) => {
-  await open(page, '#cells/a/night');
+test('the sources popup closes with its X, Escape or a click outside, and the X stays in view', async ({ page }) => {
+  await open(page, '#lens/a/night');
   await page.locator('summary').click();
-  await page.getByRole('button', { name: 'Sources for this stop' }).click();
-  await expect(page.locator('dialog a').first()).toHaveAttribute('href', /^https:/);
+  const popup = page.locator('dialog'), shut = popup.getByRole('button', { name: 'Close sources' });
+  const show = async () => {
+    await page.getByRole('button', { name: 'Sources for this stop' }).click();
+    await expect(popup.locator('a').first()).toHaveAttribute('href', /^https:/);
+    await popup.getByRole('button', { name: 'Every source on the site' }).click();
+  };
+  await show();
+  await popup.evaluate((d) => d.scrollTo(0, d.scrollHeight));
+  await expect(shut).toBeInViewport({ ratio: 1 });
+  const [box, x] = [await popup.boundingBox(), await shut.boundingBox()];
+  expect(x!.y - box!.y).toBeLessThan(24);
+  expect(box!.x + box!.width - x!.x - x!.width).toBeLessThan(24);
+  await shut.click();
+  await expect(popup).toBeHidden();
+  await show();
   await page.keyboard.press('Escape');
-  await expect(page.locator('dialog')).toBeHidden();
+  await expect(popup).toBeHidden();
+  await show();
+  await popup.click({ position: { x: 5, y: 60 } });
+  await expect(popup).toBeVisible();
+  await page.mouse.click(4, 4);
+  await expect(popup).toBeHidden();
+});
+
+test('a theme saved by another site on the same address is ignored, and this site keeps its own', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  for (const [key, value] of [['theme', 'light'], ['theme', 'night'], ['all-the-way-down:theme', 'light'], ['all-the-way-down:theme', 'constructor']]) {
+    await page.goto('./');
+    await page.evaluate(([k, v]) => {
+      localStorage.clear();
+      localStorage.setItem(k, v);
+    }, [key, value]);
+    await page.reload();
+    await expect(page.locator('html'), `${key} = ${value}`).toHaveAttribute('data-theme', 'afternoon');
+    // Every colour comes from the theme, so a wrong one leaves the panels see-through.
+    expect(await page.locator('#caption').evaluate((c) => getComputedStyle(c).backgroundColor)).toBe('rgb(243, 226, 191)');
+  }
+  await page.locator('#theme').click();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+});
+
+test('a letter can be pressed as soon as the desk appears', async ({ page }) => {
+  await page.goto('./');
+  await expect.poll(() => page.locator('#still img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'k', exact: true }).click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-ready');
+  await expect(heading(page)).toHaveText('The key');
+  // The live picture takes over at the same stop and the still is gone.
+  await page.waitForSelector('html[data-ready]');
+  await expect(page.locator('#still')).toHaveCount(0);
+  await expect(page.locator('#view')).toHaveClass('ready');
+  await expect(heading(page)).toHaveText('The key');
+});
+
+test('each name stays near its dot and covers no other name or dot', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [stop, count] of [['computer', 7], ['processor', 5], ['transistor', 4], ['pixel', 1]] as const) {
+    await open(page, `?${stop}#${stop}/a/night`);
+    await expect(page.locator('#labels .tag')).toHaveCount(count);
+    await expect(page.locator('#labels circle')).toHaveCount(count);
+    const names = await page.evaluate(() => {
+      const dots = [...document.querySelectorAll('#labels circle')].map((c) => c.getBoundingClientRect()).map((r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }));
+      const far = (d: { x: number; y: number }, r: DOMRect) => Math.hypot(Math.max(r.left - d.x, 0, d.x - r.right), Math.max(r.top - d.y, 0, d.y - r.bottom));
+      return [...document.querySelectorAll('#labels .tag')].map((t, i) => ({
+        name: t.textContent, own: far(dots[i], t.getBoundingClientRect()), others: Math.min(999, ...dots.filter((_, k) => k !== i).map((d) => far(d, t.getBoundingClientRect()))),
+        clear: [...document.querySelectorAll('#labels .tag')].every((o) => {
+          const [a, b] = [t.getBoundingClientRect(), o.getBoundingClientRect()];
+          return o === t || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+        }),
+      }));
+    });
+    for (const { name, own, others, clear } of names) {
+      expect(own, `${name} covers its own dot`).toBeGreaterThan(8);
+      expect(own, `${name} is far from its dot`).toBeLessThan(64);
+      expect(others, `${name} covers another dot`).toBeGreaterThan(5);
+      expect(clear, `${name} covers another name`).toBe(true);
+    }
+  }
+});
+
+test('slow motion is explained where there is any, and nothing is said elsewhere', async ({ page }) => {
+  await open(page, '#cells/a/night');
+  await expect(page.locator('#gauge')).toContainText('Slow motion: 200 times slower than real life');
+  await expect(page.locator('#gauge')).toContainText('wide');
+  await open(page, '?again#computer/a/night');
+  await expect(page.locator('#slow')).toBeHidden();
+  await expect(page.locator('body')).not.toContainText(/time is (stopped|running)/i);
 });
 
 test('without 3D the whole story is there as an illustrated page', async ({ page }) => {

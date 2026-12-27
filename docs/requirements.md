@@ -8,7 +8,7 @@ The thin first journey is built: eleven stops, from pressing a key to the lit pi
 
 ## The look
 
-The night and afternoon worlds have their own colours, materials, sky and light; they share only geometry. The visitor's letter is madder red everywhere. Data is cold blue at night and honey in the afternoon. Words sit on solid square-cornered plates, like the label beside a museum exhibit. The depth gauge, ruler and clock are always on screen because scale and time are the two things that are hardest to feel.
+The night and afternoon worlds have their own colours, materials, sky and light; they share only geometry. The visitor's letter is madder red everywhere. Data is cold blue at night and honey in the afternoon. Words sit on solid square-cornered plates, like the label beside a museum exhibit. The depth gauge and ruler are always on screen because scale is hard to feel. Where a scene is in slow motion, a line under the ruler says how many times slower than real life it runs; elsewhere there is no line.
 
 Two other looks were built over the same scenes and rejected. The pictures are in [looks/](looks/).
 
@@ -30,7 +30,11 @@ The heap's allocator and the operating system's services run in TypeScript, outs
 - The memory is two 16 GB sticks of eight chips each. Chips, sticks and banks are chosen by a simple mapping; real controllers scramble it further.
 - All words live in `src/content/stops.ts` and are used by the page, screen readers and the version without 3D.
 - Every claim has an entry in `src/content/claims.ts`. A test fails if a claim is missing or unused.
-- Quality adapts. If more than one frame in ten is late, sharpness drops first, then soft shadows and focus blur.
+- The first thing on screen is a picture of the desk, with real buttons over it. Pressing a letter moves the picture towards that key while the 3D scene gets ready behind it. The live scene then starts from exactly the same view. `scripts/desk.mjs` takes these pictures; run it again whenever the desk changes, or the change to live 3D will show.
+- Every stop is made ready before the live scene appears, so the first trip to a stop is as smooth as the next.
+- Sharpness starts at 1.1 device pixels for each CSS pixel on a laptop and 1.5 on a phone, and drops before the live scene appears if a few hidden frames are too slow. If more than one frame in ten is late after that, sharpness drops a little, then soft shadows and focus blur go, then sharpness drops again.
+- A name sits as close to its dot as it can without covering another name, a dot, a line, a card or a different part. `src/labels.ts` picks the place. Lines are drawn twice, light on dark, so they show on any background.
+- The theme is saved under `all-the-way-down:theme`, and only `night` and `afternoon` are accepted. Every site on hahalaa.github.io shares the same storage.
 - The layout has three shapes: a panel beside the picture on a laptop, a panel under it on an upright phone, and two halves in a window 560 pixels high or less, such as a phone on its side or a laptop zoomed to 200%. The button to the next stop always stays in view.
 - Each stop is an entry in the browser's history, so its Back button returns to the last stop.
 - On the way from the memory chip to the pixel, the camera passes back through the open computer and follows the video cable, because that is the way the picture goes.
@@ -40,14 +44,19 @@ The heap's allocator and the operating system's services run in TypeScript, outs
 
 ## Speed
 
-Measured on 27 December 2026 at every stop of the night journey, with `npm run dev`, while other programs kept the laptop busy. The page had lowered its sharpness to 1.1x to keep up. The budget is 95% of frames within 17 ms on a laptop and 34 ms on a phone.
+The budget is 95% of frames within 17 ms on a laptop and 34 ms on a phone, and no freeze over 100 ms. Measured on 27 December 2026 with the built site, an empty cache, shaders the Mac had never compiled, and headless Chrome on an Apple M3. Another program was using a full processor core throughout. "Before" is the version of 26 December.
 
-| Device | Screen | 95% of frames within | Longest frame |
-| --- | --- | --- | --- |
-| Real laptop (Apple M3), headless Chrome | 1440 x 900 at 2x | 16.8 ms at every stop, 33.4 ms in the first seconds while the quality settles | 167 ms, at the first key press and on the way to the operating system |
-| Simulated phone (the same laptop) | 390 x 844 at 3x | 16.8 ms | 67 ms, on the way back to the desk |
+| | Before | After |
+| --- | --- | --- |
+| Desk on screen | 4.8 to 5.7 s | 0.08 s, or 0.47 s on a 10 Mbps connection |
+| A pressed letter moves the picture | after 4.8 to 5.7 s | at once |
+| Longest freeze while loading | 4.4 to 5.2 s | 0.07 s |
+| Live 3D takes over | 4.8 to 5.7 s | 5.8 to 5.9 s, behind the picture of the desk; 1.9 s once the Mac has the shaders |
+| Longest live frame, laptop | 1,417 ms | 33 ms |
+| Longest live frame, phone size | 1,250 ms | 17 ms |
+| 95% of live frames within | 16.8 ms | 16.8 ms |
 
-The simulated phone only checks the layout and the smaller picture. It says nothing about a phone's graphics chip.
+The phone is the same laptop with a 390 x 844 window at 3x. That checks the layout and the smaller picture and says nothing about a phone's graphics chip.
 
 ## Next
 

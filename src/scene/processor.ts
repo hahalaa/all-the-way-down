@@ -1,7 +1,7 @@
 /** The processor: a metal lid over a chip that sits face down. Lift it, turn it over, and one core rises like a small city. */
 import * as THREE from 'three';
 import { dataColor, glow, mats, mix, onTheme, uniformPair } from './look';
-import { box, canvas, clamp, copies, MONO, put, ramp, seeded, SANS, sheet, unitBox, type Spot, type V3 } from './kit';
+import { box, canvas, clamp, corners, copies, MONO, put, ramp, seeded, SANS, sheet, unitBox, type Spot, type V3 } from './kit';
 import { Card, Tiles } from './paper';
 import type { Journey } from '../model/app';
 
@@ -299,6 +299,20 @@ export function buildProcessor(parent: THREE.Object3D, at: V3) {
         glyph: flip > 0.5 ? journey.after : journey.before, size: show * 1.35, lit: 1, letter: 1,
       });
       tiles.done();
+    },
+    /** The block with this name, as corners. */
+    outline(name: string): THREE.Vector3[] {
+      const b = BLOCKS.find((x) => x.name === name)!;
+      return corners(new THREE.Box3(new THREE.Vector3(b.x * CORE.w, b.y * CORE.h, 0), new THREE.Vector3((b.x + b.w) * CORE.w, (b.y + b.h) * CORE.h, HIGH * b.tall)), city);
+    },
+    /** The code card and the letter's bits, which no name may cover. The big tile moves, so its whole path counts. */
+    words(): THREE.Vector3[][] {
+      const at = (x0: number, y0: number, x1: number, y1: number, z: number) => corners(new THREE.Box3(new THREE.Vector3(x0, y0, z), new THREE.Vector3(x1, y1, z)), face);
+      const y = CORE.y - CORE.h / 2 - 0.0042, big = T * 0.8, over = (i: number) => CORE.x + (BLOCKS[i].x + BLOCKS[i].w / 2 - 0.5) * CORE.w;
+      return [
+        ...(card ? [corners(new THREE.Box3(new THREE.Vector3(-card.w / 2, -card.h / 2, 0), new THREE.Vector3(card.w / 2, card.h / 2, 0)), card.group)] : []),
+        at(CORE.x - T * 4.5, y - T * 0.7, CORE.x + T * 4.5, y + T * 0.7, 0.0034), at(over(2) - big, CORE.y - big, over(3) + big, CORE.y + big, 0.0085),
+      ];
     },
     blockAt(name: string): THREE.Vector3 {
       const b = BLOCKS.find((x) => x.name === name)!;

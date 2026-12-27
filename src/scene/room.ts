@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { letterColor, LETTER, mats, mix, onTheme, printed, uniformPair } from './look';
-import { bake, box, canvas, copies, GREEN, mesh, put, RED, rod, SANS, seeded, SERIF, sheet, tube, type V3 } from './kit';
+import { bake, box, breathe, canvas, copies, GREEN, mesh, put, RED, rod, SANS, seeded, SERIF, sheet, tube, type V3 } from './kit';
 import { NOTE } from '../model/app';
 
 /** A 27-inch panel with 2560 x 1440 pixels. */
@@ -129,7 +129,7 @@ function drawNotes(c: CanvasRenderingContext2D, letter: string, cursor: boolean,
   c.globalCompositeOperation = 'lighter';
   c.fillStyle = 'rgba(0,0,255,.34)';
   c.fillRect(0, 0, px, 84);
-  c.fillStyle = 'rgba(0,255,0,.62)';
+  c.fillStyle = `rgba(0,255,0,${night ? 0.62 : 0.95})`;
   c.font = `500 40px ${SANS}`;
   c.textAlign = 'left';
   c.fillText('Notes', 64, 57);
@@ -293,12 +293,12 @@ function keyboard(parent: THREE.Object3D) {
   const fixed = put(g, new THREE.Group());
   box(fixed, mats.shell, [0, 0.055, 0], [W + 0.16, 0.11, H + 0.16], 0.035);
   box(fixed, mats.shellDark, [0, 0.112, 0], [W + 0.02, 0.012, H + 0.02]);
-  const letters = new Map<string, THREE.Group>();
+  const letters = new Map<string, THREE.Group>(), caps = new Map<number, THREE.BufferGeometry>();
   for (const s of spots) {
     const letter = /^[A-Z]$/.test(s.name);
     const side = !letter && !/^.$/.test(s.name);
     const key = letter ? put(g, new THREE.Group(), [s.x, 0.18, s.z]) : put(fixed, new THREE.Group(), [s.x, 0.18, s.z]);
-    mesh(key, capShape(s.w - 0.012), side ? mats.keycapAlt : mats.keycap);
+    mesh(key, caps.get(s.w) ?? caps.set(s.w, capShape(s.w - 0.012)).get(s.w)!, side ? mats.keycapAlt : mats.keycap);
     mesh(key, top(s), side ? tinted : pale, [0, 0.0462, -0.006], [-Math.PI / 2, 0, 0]);
     if (letter) letters.set(s.name.toLowerCase(), key);
   }
@@ -422,9 +422,10 @@ function plant(parent: THREE.Object3D): void {
 
 export type Room = ReturnType<typeof buildRoom>;
 
-export function buildRoom(scene: THREE.Scene, clock: { value: number }) {
+export async function buildRoom(scene: THREE.Scene, clock: { value: number }) {
   const g = put(scene, new THREE.Group());
   const grain = woodGrain(3);
+  await breathe();
   const desk = printed(grain, { base: ['#2a1c14', '#c89a66'], r: ['#120b07', '#8f5f35'], g: ['#000', '#000'], b: ['#0a0604', '#6d4524'] }, { rough: 0.46, clearcoat: 0.12, clearcoatRoughness: 0.4 });
   box(g, desk, [0, -0.16, -0.1], [15, 0.32, 7.6], 0.05);
   // Drawers underneath
@@ -518,6 +519,9 @@ export function buildRoom(scene: THREE.Scene, clock: { value: number }) {
   g.add(spot, spot.target);
   onTheme((t) => (spot.intensity = 300 * (1 - t) ** 2));
 
-  return { group: g, monitor: monitor(g), keyboard: keyboard(g) };
+  await breathe();
+  const screen = monitor(g);
+  await breathe();
+  return { group: g, monitor: screen, keyboard: keyboard(g) };
 }
 

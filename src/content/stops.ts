@@ -12,8 +12,8 @@ export type Stop = {
   /** Exact terms, and what the picture leaves out. */
   fine: (j: Journey) => string;
   claims: ClaimId[];
-  /** How far time has been slowed here. */
-  time: string;
+  /** How many times slower than real life the scene runs, in words. Left out where nothing is slowed. */
+  slow?: string;
   /** What the picture shows, for people who cannot see it. */
   picture: (j: Journey) => string;
 };
@@ -29,7 +29,6 @@ export const STOPS: Stop[] = [
     text: () => ['Press a letter. You will follow it through the whole computer, down to a single switch, and back up to one dot of light on this screen.'],
     fine: () => 'The computer on the desk is typical of modern desktops and copies no particular model. The computer and the desk are drawn to scale. The instructions, memory, page table, heap and adder are working models that run in your browser. The rest is illustration based on the sources listed.',
     claims: ['sizes'],
-    time: 'Time is running',
     picture: () => 'A desk by a window with a monitor, a keyboard, a mouse and a desktop computer with a glass side. A notes app on the monitor says ALL THE WAY DOWN, with a blinking cursor after it.',
   },
   {
@@ -41,7 +40,7 @@ export const STOPS: Stop[] = [
     ],
     fine: (j) => `This is a mechanical switch, one of several kinds in use. The number is a USB usage ID: the letter keys run from 4 to 29, so this one is ${j.key}. Real contacts bounce for a moment, and the controller waits for them to settle.`,
     claims: ['key-travel', 'key-number', 'usb-asks', 'bounce'],
-    time: '1 second here is about 10 milliseconds',
+    slow: '100',
     picture: (j) => `The ${j.letter.toUpperCase()} key lifted out of the keyboard with its switch showing: a plunger, a spring and two copper strips. As the key goes down the strips touch and a point of light appears.`,
   },
   {
@@ -53,7 +52,6 @@ export const STOPS: Stop[] = [
     ],
     fine: () => 'The board is standard ATX size, 305 by 244 mm. USB may connect through the chipset, as shown here, or straight to the processor.',
     claims: ['atx', 'usb', 'dimm', 'gpu-cores', 'drive', 'psu'],
-    time: 'Time is stopped',
     picture: () => 'The glass side of the computer swings open. A large circuit board stands upright inside with a tall processor cooler, two memory sticks, a long graphics card and three fans at the front.',
   },
   {
@@ -65,7 +63,7 @@ export const STOPS: Stop[] = [
     ],
     fine: () => 'The USB hardware asks the keyboard and interrupts the processor when an answer arrives, so the processor does not have to keep checking. This is a small working model of a scheduler with 24 programs and 4 of the cores. Real systems weigh priorities and fairness, and split the keyboard work across several steps.',
     claims: ['interrupt', 'usb-asks', 'scheduler', 'keymap'],
-    time: '1 second here is about 1 microsecond',
+    slow: 'a million',
     picture: (j) => `Programs shown as named slips: twenty are waiting and four are on the processor's cores. The operating system takes over core 1, turns key number ${j.key} into the letter ${j.letter}, and the notes app moves from waiting onto the core.`,
   },
   {
@@ -77,7 +75,7 @@ export const STOPS: Stop[] = [
     ],
     fine: (j) => `The instruction is addi a0, a0, -32 in the open RISC-V RV64I instruction set, stored as the 32 bits 0xFE050513. Your own device most likely uses a different set, but the steps are alike. ${bits(j.before)} becomes ${bits(j.after)}. Real cores work on many instructions at once and out of order. The chip is normally mounted face down under the metal lid, so we turned it over. This floor plan is simplified.`,
     claims: ['ascii', 'riscv', 'flip-chip', 'out-of-order'],
-    time: '1 second here is about 1 nanosecond',
+    slow: 'a billion',
     picture: (j) => `The processor's metal lid lifts and the silicon chip turns over. One core rises from its surface as blocks: fetch, decode, registers, arithmetic unit and cache. Eight tiles read ${bits(j.before)}; one tile flips and they read ${bits(j.after)}.`,
   },
   {
@@ -90,7 +88,7 @@ export const STOPS: Stop[] = [
     ],
     fine: () => 'Shown: an n-type transistor, first in the flat shape used for decades, then folded into a fin 7 nm wide and 46 nm tall, a size one manufacturer reported in 2017. The gate grips the fin from three sides. The newest chips wrap the gate all the way round. The curve is a standard textbook model with a 0.3 V threshold and a 0.7 V supply, and a trickle still leaks through when it is off. The four-transistor circuit is a NAND gate, which answers 0 only when both bits are 1. Two of the four are p-type, which work the other way round and switch on when the voltage on the gate is low. Electrons are drawn far larger and fewer than life. Heat keeps them darting in every direction, which is toned down here. The voltage from source to drain carries them across at up to about a third of that speed.',
     claims: ['fet', 'drift', 'fin', 'fin-size', 'nand', 'billions'],
-    time: '1 second here is about 1 picosecond',
+    slow: 'a trillion',
     picture: () => 'A block of silicon with a metal gate across the middle. As the voltage on the gate rises, a glowing channel forms beneath it and points of light stream from the source to the drain. The flat block then folds into a tall thin fin with the gate wrapped over it.',
   },
   {
@@ -102,7 +100,7 @@ export const STOPS: Stop[] = [
     ],
     fine: (j) => `These are the real bytes of the working model, with one tile for each byte. The allocator takes the first gap that fits and keeps a 16-byte label in front of every block. The new block is at address ${hex(j.newNote)}. Real allocators keep lists sorted by size to find a gap faster.`,
     claims: ['heap', 'free-keeps', 'grow'],
-    time: '1 second here is about 10 nanoseconds',
+    slow: '100 million',
     picture: (j) => `A tray of small tiles, each holding one byte, grouped into labelled blocks. The full note, ALL THE WAY DOWN, is copied tile by tile into a new block of 32. The old block fades but keeps its letters. Then the letter ${j.capital} drops into the new block.`,
   },
   {
@@ -114,7 +112,6 @@ export const STOPS: Stop[] = [
     ],
     fine: (j) => `In the code, that place is written note[length]. Numbers that start with 0x are written in base 16. Memory is handed out in pages of 4,096 bytes, and the table has one entry for each page. The light follows the working model: virtual address ${hex(j.va)}, through a three-level Sv39 page table, to physical address ${hex(j.pa)}, then bank group ${j.home.bankGroup}, bank ${j.home.bank}, row ${j.home.row}, column ${j.home.column}. Neighbouring bytes are dealt out across chips and sticks, so the heap page is spread over all 16 chips. Real memory controllers scramble the pattern further.`,
     claims: ['paging', 'interleave', 'x8'],
-    time: 'Time is stopped',
     picture: (j) => `A thread of light runs from the line note[length] = letter, to the letter in the program's view of memory at ${hex(j.va)}, through the page table's entry for the ${REGIONS[2].name}, to one chip on a real memory stick: ${place(j)}.`,
   },
   {
@@ -126,7 +123,7 @@ export const STOPS: Stop[] = [
     ],
     fine: () => 'The eight bits of one byte are drawn side by side here; a real chip may spread them out. Some chips store certain bits the other way round, with charge meaning 0. In a chip each tube is reached through its own transistor. The tubes are also drawn short so that all eight fit in view: real ones can be more than 20 times taller than they are wide. The charges in the background are made up.',
     claims: ['dram-cell', 'tall', 'refresh', 'x8', 'true-anti'],
-    time: '1 second here is about 5 milliseconds',
+    slow: '200',
     picture: (j) => `A forest of tall capacitors stretching to the horizon. The eight at the front are made of glass. Those holding a 1 fill with light, and tiles below them read ${bits(j.after)}.`,
   },
   {
@@ -138,19 +135,17 @@ export const STOPS: Stop[] = [
     ],
     fine: () => 'The monitor is a 27-inch panel with 2560 by 1440 pixels, each about 0.23 mm wide. In a liquid crystal panel the three parts are filters over one white backlight; in an OLED panel each part makes its own light. The arrangement of the parts varies.',
     claims: ['subpixel', 'framebuffer', 'panel'],
-    time: 'Time is stopped',
     picture: (j) => `The surface of the screen, so close that each pixel shows as three upright bars of red, green and blue light. The bars inside the letter ${j.capital} change brightness, which gives it a different colour from the background. A thin frame marks one pixel.`,
   },
   {
     id: 'return',
     title: 'Back at the desk',
     text: (j) => [
-      `Time moves again, and there is your ${j.capital}.`,
+      `There is your ${j.capital}, at the end of the note.`,
       'A screen that draws 60 pictures a second can keep a new letter waiting for up to 17 milliseconds. In that wait alone, a core that ticks three billion times a second ticks 50 million times.',
     ],
     fine: () => '1 ÷ 60 of a second is 16.7 milliseconds, and 3 billion × 0.0167 is 50 million. This is the first, thin version of the journey: more parts, and the freedom to take the whole computer apart, come next.',
     claims: [],
-    time: 'Time is running',
     picture: (j) => `The desk again. The note on the monitor now ends with the letter ${j.capital}.`,
   },
 ];

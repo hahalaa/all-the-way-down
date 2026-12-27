@@ -74,7 +74,7 @@ export class Tiles {
     });
     const u = {
       uSheet: { value: glyphSheet() }, uLetter: letterColor, uData: dataColor, uGlow: glow, uSize: { value: new THREE.Vector2(w, h) },
-      uInk: uniformPair('#b9c8da', '#3b271b'), uFaded: uniformPair('#0b1017', '#d9c39b'), uDay: { value: 0 },
+      uInk: uniformPair('#b9c8da', '#1a0d05'), uFaded: uniformPair('#0b1017', '#d9c39b'), uDay: { value: 0 },
     };
     onTheme((t) => (u.uDay.value = t));
     m.onBeforeCompile = (s) => {
@@ -93,7 +93,7 @@ export class Tiles {
           hue = mix(uData, uLetter, vS.y);
           diffuseColor.rgb = mix(diffuseColor.rgb, uFaded, vS.z);
           diffuseColor.rgb = mix(diffuseColor.rgb, hue * mix(.16, .92, uDay), vS.x);
-          diffuseColor.rgb = mix(diffuseColor.rgb, mix(uInk, vec3(1., .95, .86), smoothstep(.6, .85, vS.x) * uDay), mark * (1. - vS.z * .2));`)
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(uInk, vec3(1., .95, .86), smoothstep(.6, .85, vS.x) * uDay), mark * (1. - vS.z * .2 * (1. - uDay)));`)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += (1. - uDay) * (mark * mix(uInk * .5 * (1. - vS.z * .45), hue * uGlow * .9, vS.x) + hue * vS.x * .1);');
     };
     m.customProgramCacheKey = () => 'tiles';
