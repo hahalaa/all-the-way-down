@@ -107,8 +107,8 @@ export const mats = {
 };
 
 /** A material that shines with the letter's or the data's colour. */
-export function signal(color: { value: THREE.Color }, strength = 1): THREE.MeshBasicMaterial {
-  const m = new THREE.MeshBasicMaterial();
+export function signal(color: { value: THREE.Color }, strength = 1, transparent = false): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ transparent });
   onTheme(() => m.color.copy(color.value).multiplyScalar(glow.value * strength));
   return m;
 }

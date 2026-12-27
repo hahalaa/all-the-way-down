@@ -139,6 +139,7 @@ export class Stage {
   private lightAt = -1;
   private moving = true;
   private queued: WebGLSync[] = [];
+  private centre = new THREE.Vector2();
   private gl: WebGL2RenderingContext;
 
   constructor(canvas: HTMLCanvasElement, private worlds: Record<WorldName, World>, private quality: Quality) {
@@ -160,7 +161,9 @@ export class Stage {
     onTheme((t) => this.key.color.copy(moon).lerp(sun, t));
   }
 
-  resize(w: number, h: number, free: Free): void {
+  /** Fit the picture to the window. When only the words changed size, it glides to its new place. Returns whether it moved at once. */
+  resize(w: number, h: number, free: Free): boolean {
+    const cut = w !== this.w || h !== this.h;
     this.free = free;
     const ratio = Math.min(window.devicePixelRatio, this.quality.pixels);
     if (w !== this.w || h !== this.h || ratio !== this.renderer.getPixelRatio()) {
@@ -171,18 +174,26 @@ export class Stage {
       const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
       this.post.resize(size.x, size.y);
     }
+    if (cut) this.centre = this.middle();
     this.aim();
-    this.post.finalPass.uniforms.uCentre.value.set(free.x + free.w / 2, 1 - (free.y + free.h / 2));
-    if (this.shot && !this.length) this.pose = this.solve(this.shot);
-    else if (this.shot) this.to = this.solve(this.shot);
+    if (this.shot) this.to = this.solve(this.shot);
+    if (cut && !this.length && this.to) this.pose = this.to;
+    return cut;
+  }
+
+  /** The middle of the clear part of the window. */
+  private middle(): THREE.Vector2 {
+    const { x, y, w, h } = this.free;
+    return new THREE.Vector2(x + w / 2, y + h / 2);
   }
 
   private aim(): void {
-    const { w, h, free, carry, drift } = this, k = ramp(carry.left, 0, 1), on = this.coast();
+    const { w, h, centre, carry, drift } = this, k = ramp(carry.left, 0, 1), on = this.coast();
     for (const c of [this.camera, this.child]) {
       c.aspect = w / h;
-      c.setViewOffset(w, h, (0.5 - (free.x + free.w / 2)) * w - carry.x * k - drift.x * on, (0.5 - (free.y + free.h / 2)) * h - carry.y * k - drift.y * on, w, h);
+      c.setViewOffset(w, h, (0.5 - centre.x) * w - carry.x * k - drift.x * on, (0.5 - centre.y) * h - carry.y * k - drift.y * on, w, h);
     }
+    this.post.finalPass.uniforms.uCentre.value.set(centre.x, 1 - centre.y);
   }
   /** Seconds of drift still in the camera: starts at full speed, ends at rest where it would have been without any. */
   private coast(): number {
@@ -198,7 +209,8 @@ export class Stage {
   replaceStill(from: number, unit: number, x: number, y: number, dt: number): void {
     const was = this.carry, dist = this.h / (2 * HALF_VIEW * unit);
     this.drift = dt ? { zoom: Math.log(dist / was.dist) / dt, x: (x - was.x) / dt, y: (y - was.y) / dt } : { zoom: 0, x: 0, y: 0 };
-    this.pose = { ...this.pose, dist };
+    this.pose = this.to = { ...this.pose, dist };
+    this.centre = this.middle();
     // The coming frame takes `dt` off again.
     this.carry = { stretch: from / dist, dist, x, y, left: 1 + dt / EASE };
   }
@@ -246,7 +258,9 @@ export class Stage {
       // Nothing flies, so the kept shadows have to be drawn again.
       this.lightAt = -1;
       Object.assign(this.eased, this.look);
-      this.pose = to;
+      this.pose = this.to = to;
+      this.centre = this.middle();
+      this.aim();
       this.length = 0;
       return calm && seconds ? 0.7 : 0;
     }
@@ -392,7 +406,14 @@ export class Stage {
       this.aim();
     }
     if (this.dissolve > 0) this.dissolve = Math.max(0, this.dissolve - dt / 0.7);
-    if (!this.length || !this.from || !this.to) return;
+    const glide = 1 - Math.exp(-dt * 5), middle = this.middle();
+    if (!this.centre.equals(middle)) {
+      this.centre.lerp(middle, this.centre.distanceTo(middle) < 1e-4 ? 1 : glide);
+      this.aim();
+    }
+    if (!this.to) return;
+    if (!this.length) this.pose = { ...this.to, dist: this.pose.dist * (this.to.dist / this.pose.dist) ** glide };
+    if (!this.length || !this.from) return;
     this.clock = Math.min(this.length, this.clock + dt);
     const x = this.clock / this.length;
     // Slow at both ends with a long middle, like a camera on a heavy arm.

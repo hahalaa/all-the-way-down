@@ -29,6 +29,8 @@ const STATES: Record<StopId, Partial<Moves>> = {
   pixel: {}, return: {},
 };
 const CASE_TURN = -0.6;
+/** One step of a third of a second's fade, between 0 and 1. */
+const fade = (v: number, on: boolean, dt: number) => clamp(v + (on ? dt : -dt) * 3);
 
 /** `part` is what the name belongs to, as the corners of one or more boxes. */
 type Label = { id: string; text: string; at: THREE.Vector3; part: THREE.Vector3[][] };
@@ -83,8 +85,12 @@ export class Director {
   private flight = 2.4;
   /** Leaving the chip or a world inside it: nothing may close until the camera has climbed out. */
   private deep = false;
-  /** Where a flight that goes by way of another stop ends. */
-  private next: StopId | undefined;
+  /** The stops still to pass on a longer flight. The last one is where it ends. */
+  private route: StopId[] = [];
+  /** The letter on the monitor. It stays there until the camera has left. */
+  private typed = '';
+  /** Whether the picture on its way to the monitor is seen to travel. */
+  private sending = false;
   private toScreen;
   private landscape = true;
   private pixel = new THREE.Vector3();
@@ -108,7 +114,7 @@ export class Director {
     tube(scene, mats.cable, [back(-0.18, 2.6, 0.17), back(-0.5, 2.5, 0.17), back(-0.62, 1, 0.2), back(-0.6, -1.1, 0.3), [2.3, 0.04, -0.6], [1.2, 0.04, 0.2], [-0.2, 0.04, 0.5], [-0.9, 0.05, 0.85], [-1.0, 0.07, 1.2]], 0.028);
     const video: V3[] = [back(-0.18, 1.1, 0.7), back(-0.55, 1.0, 0.7), back(-0.7, 0, 0.5), back(-0.75, -1.2, 0.1), [1.6, 0.05, -2.3], [0, 0.05, -2.5], [-1.1, 0.3, -2.4], [-1.25, 1.6, -2.2], [-1.3, 2.3, -1.95]];
     tube(scene, mats.cable, video, 0.036);
-    this.toScreen = tube(scene, signal(dataColor, 0.7), [back(1.6, 1.24, 0.9), back(0.3, 1.24, 0.9), back(-0.1, 1.1, 0.7), ...video], 0.042);
+    this.toScreen = tube(scene, signal(dataColor, 0.7, true), [back(1.6, 1.24, 0.9), back(0.3, 1.24, 0.9), back(-0.1, 1.1, 0.7), ...video], 0.042);
     this.toScreen.castShadow = this.toScreen.receiveShadow = false;
     this.system.group.position.set(1.12, 1.95, 1.25);
     this.heap.group.position.set(1.2, 1.95, 1.35);
@@ -138,11 +144,11 @@ export class Director {
   }
 
   resize(w: number, h: number, free: Free): void {
+    const was = this.landscape;
     this.landscape = shapeOf(w, h, free) === 'wide';
     this.anchor();
     // Re-aim first: the arrangement itself depends on the window's shape.
-    this.stage.resize(w, h, free);
-    if (!this.stage.flying) this.stage.go(this.shot(), 0);
+    if ((this.stage.resize(w, h, free) || this.landscape !== was) && !this.stage.flying) this.stage.go(this.shot(), 0);
   }
 
   /** Fix where the two small worlds sit, with everything in the position it will have when the camera gets there. */
@@ -212,25 +218,31 @@ export class Director {
     // Between the memory chip and the screen the picture travels through the computer, and so does the camera.
     const screen = [[this.stop, stop], [stop, this.stop]].some(([a, b]) => a === 'pixel' && STATES[b].cooler);
     // A transistor can only be reached through an open processor, and a memory cell through its chip.
-    const via: StopId | undefined = o.cut || o.calm ? undefined : screen ? 'computer' : stop === 'transistor' && this.moves.lid < 1 ? 'processor' : stop === 'cells' && this.moves.lens < 1 ? 'lens' : undefined;
+    const inside: StopId | undefined = stop === 'transistor' && this.moves.lid < 1 ? 'processor' : stop === 'cells' && this.moves.lens < 1 ? 'lens' : undefined;
+    this.route = [stop];
+    if (!o.cut && !o.calm) {
+      if (inside) this.route.unshift(inside);
+      if (screen) this.route.unshift('computer');
+    }
+    this.sending = stop === 'pixel' && this.stop !== 'return';
     this.left[this.stop] = this.clock.value - this.time;
     this.stop = stop;
     if (stop === 'transistor') this.volts = this.fold = undefined;
-    this.next = via && stop;
-    const length = this.fly(via ?? stop, screen ? 1.7 : 2.6, o);
+    const length = this.fly(this.route.shift()!, screen ? 1.7 : 2.6, o);
     // With reduced motion, each scene opens on its finished state.
-    this.time = o.calm ? 60 : o.cut ? 0 : via ? -length - 4 : -length * 0.72;
+    if (o.calm || o.cut) this.time = o.calm ? 60 : 0;
     return length;
   }
 
   private fly(stop: StopId, seconds: number, o: { cut?: boolean; calm?: boolean } = {}): number {
     const target = { ...REST, ...STATES[stop] };
     // The cooler stays out of the way until the memory stick is back in its slot.
-    if (this.next) target.cooler = 1;
+    if (this.route.length) target.cooler = 1;
     this.deep = !o.cut && !o.calm && this.stage.scaleOf < 4e-4;
     this.from = o.cut || o.calm ? target : { ...this.moves };
     this.to = target;
     this.moved = o.cut || o.calm ? 1 : 0;
+    if (this.moved) this.typed = '';
     this.moves = { ...this.from };
     // Aim at things where they will be once they have moved.
     const keep = this.moves;
@@ -240,7 +252,9 @@ export class Director {
     this.moves = keep;
     this.apply(0);
     const length = this.stage.go(shot, o.cut ? 0 : seconds, o.calm && !o.cut);
-    this.flight = Math.max(2.4, length * 0.95);
+    // With more flights to come, everything is in place when the next one starts, and the scene does not begin yet.
+    this.flight = this.route.length ? length * 0.95 : Math.max(2.4, length * 0.95);
+    this.time = this.route.length ? -length - 4 : -length * 0.72;
     return length;
   }
 
@@ -277,11 +291,7 @@ export class Director {
   frame(dt: number): void {
     this.clock.value += dt;
     this.time += dt;
-    if (this.next && !this.stage.flying) {
-      const stop = this.next;
-      this.next = undefined;
-      this.time = -this.fly(stop, 2) * 0.72;
-    }
+    if (this.route.length && !this.stage.flying) this.fly(this.route.shift()!, 2);
     if (this.moved < 1) {
       this.moved = Math.min(1, this.moved + dt / this.flight);
       for (const k of Object.keys(REST) as (keyof Moves)[]) {
@@ -304,18 +314,25 @@ export class Director {
     // Keyboard: the key drops, meets the contact, and is held.
     const down = ramp(this.at('key'), 0.6, 2.6) * m.key;
     room.keyboard.pose(j.letter, m.key, down);
-    const seen = stop === 'return' || (stop === 'pixel' && !this.next && t > -2.6) ? j.capital : '';
+    const { monitor } = room, { ink } = monitor;
+    if (stop === 'return' || (stop === 'pixel' && (this.typed || (!this.route.length && t > -2.6)))) {
+      this.typed = j.capital;
+      ink.value = 1;
+    } else if (this.typed && this.moved > 0.5) ink.value = fade(ink.value, false, dt);
+    if (!ink.value) this.typed = '';
+    if (!this.typed) ink.value = 1;
     const cursor = stop === 'desk' || stop === 'return' ? this.clock.value % 1.1 < 0.6 : true;
-    room.monitor.ring.visible = stop === 'pixel' && t > 1.2;
-    const night = theme.t < 0.5, state = `${seen}${cursor}${night}`;
+    monitor.frame.opacity = fade(monitor.frame.opacity, stop === 'pixel' && t > 1.2, dt);
+    monitor.ring.visible = monitor.frame.opacity > 0;
+    const night = theme.t < 0.5, state = `${this.typed}${cursor}${night}`;
     if (state !== this.lit) {
       this.lit = state;
-      room.monitor.show(seen, cursor, night);
+      monitor.show(this.typed, cursor, night);
     }
 
     pc.door.rotation.y = -1.95 * m.door;
-    pc.door.visible = !(m.door === 1 && near < 0.004);
-    if (this.stage) pc.clearPane(this.stage.camera.position);
+    // Once it is open and the camera is among the parts, the glass would only be in the way.
+    if (this.stage) pc.clearPane(this.stage.camera.position, 1 - ramp(m.door, 0.6, 1) * (1 - ramp(near, 0.003, 0.0055)));
     // The cooler comes straight off, then settles on the desk beside the case.
     const c = m.cooler, side = ramp(c, 0.3, 1);
     pc.cooler.position.set(mix(CPU[0], 3.75, side), mix(CPU[1], -1.33, ramp(c, 0.35, 1)), mix(0, 1.9, ramp(c, 0, 0.5)) + 1.6 * side);
@@ -329,17 +346,16 @@ export class Director {
     this.system.pose(m.system, this.at('system'), this.landscape);
     this.heap.pose(m.heap, this.at('heap'), this.landscape);
     this.lens.pose({ out: m.lens, lift: m.chip, quiet: m.quiet }, this.at('lens'), this.landscape);
-    this.lens.open.rim.opacity = clamp(near / 6e-5 - 0.9);
+    const { rim, frame } = this.lens.open;
+    rim.opacity *= clamp(near / 6e-5 - 0.9);
+    frame.visible = rim.opacity > 0;
     // The stick on show is the one from the slot.
     pc.sticks.forEach((s, i) => (s.group.position.z = STICK.z + (i === j.home.stick ? STICK.out * ramp(m.lens, 0, 0.5) : 0)));
     pc.sticks[j.home.stick].group.visible = m.lens < 0.5;
     const usb = stop === 'computer' && t > 0.5, irq = stop === 'system' && t > 1 && t < 9;
-    pc.paths.usb.visible = usb;
-    pc.paths.interrupt.visible = irq;
-    this.toScreen.visible = stop === 'pixel' && t < 0;
-    this.pulse(this.toScreen, this.next ? ramp(this.moved, 0, 0.2) : 1);
-    this.pulse(pc.paths.usb);
-    this.pulse(pc.paths.interrupt);
+    this.pulse(this.toScreen, this.sending && t < 0, dt);
+    this.pulse(pc.paths.usb, usb, dt);
+    this.pulse(pc.paths.interrupt, irq, dt);
 
     // The transistor plays by itself until the visitor takes over: voltage on, voltage off, fold, voltage on.
     const s = this.at('transistor');
@@ -352,9 +368,11 @@ export class Director {
     this.cells.pose(this.at('cells'));
   }
 
-  private pulse(path: THREE.Mesh, strength = 1): void {
+  private pulse(path: THREE.Mesh, on: boolean, dt: number): void {
     const m = path.material as THREE.MeshBasicMaterial;
-    m.color.copy(dataColor.value).multiplyScalar(glow.value * (0.45 + 0.4 * Math.sin(this.clock.value * 5)) * strength);
+    m.color.copy(dataColor.value).multiplyScalar(glow.value * (0.45 + 0.4 * Math.sin(this.clock.value * 5)));
+    m.opacity = fade(m.opacity, on, dt);
+    path.visible = m.opacity > 0;
   }
 
   /** What no name may cover, as the corners of boxes. */

@@ -150,13 +150,13 @@ function drawNotes(c: CanvasRenderingContext2D, letter: string, cursor: boolean,
 function screenMaterial(tex: THREE.Texture): THREE.ShaderMaterial {
   const m = new THREE.ShaderMaterial({
     uniforms: {
-      map: { value: tex }, uRes: { value: new THREE.Vector2(SCREEN.px, SCREEN.py) }, uPower: { value: 1 },
+      map: { value: tex }, uRes: { value: new THREE.Vector2(SCREEN.px, SCREEN.py) }, uPower: { value: 1 }, uInk: { value: 1 },
       uBase: uniformPair('#0a0f18', '#f0e0bf'), uText: uniformPair('#d5dfec', '#3a261a'),
       uLetter: uniformPair(LETTER.night, LETTER.day), uBar: uniformPair('#26344a', '#c9a878'),
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 vUv; uniform sampler2D map; uniform vec2 uRes; uniform float uPower; uniform vec3 uBase, uText, uLetter, uBar;
-      vec3 ink(vec3 k){ return mix(mix(mix(uBase, uBar, k.b), uText, k.g), uLetter, k.r); }
+    fragmentShader: `varying vec2 vUv; uniform sampler2D map; uniform vec2 uRes; uniform float uPower, uInk; uniform vec3 uBase, uText, uLetter, uBar;
+      vec3 ink(vec3 k){ return mix(mix(mix(uBase, uBar, k.b), uText, k.g), uLetter, k.r * uInk); }
       void main(){
         vec2 p = vUv * uRes, cell = floor(p), f = fract(p);
         float zoom = 1. / max(length(dFdx(p)), length(dFdy(p)));
@@ -192,7 +192,7 @@ function monitor(parent: THREE.Object3D) {
     tex.needsUpdate = true;
     return drawNotes(c, letter, cursor, night);
   };
-  const face = sheet(g, screenMaterial(tex), [0, 0, 0], w, h);
+  const glass = screenMaterial(tex), face = sheet(g, glass, [0, 0, 0], w, h);
   face.castShadow = face.receiveShadow = false;
   const body = put(g, new THREE.Group());
   const bez = 0.055;
@@ -222,13 +222,13 @@ function monitor(parent: THREE.Object3D) {
   };
   // A thin frame around the one pixel the story ends on.
   const ring = put(g, new THREE.Group());
-  const p = w / SCREEN.px, white = new THREE.MeshBasicMaterial();
+  const p = w / SCREEN.px, white = new THREE.MeshBasicMaterial({ transparent: true });
   onTheme((t) => white.color.setRGB(mix(1.6, 1.5, t), mix(1.7, 1.35, t), mix(1.9, 1.05, t)));
   for (const s of [-1, 1]) {
     sheet(ring, white, [s * p * 0.54, 0, 0.0001], p * 0.07, p * 1.15).castShadow = false;
     sheet(ring, white, [0, s * p * 0.54, 0.0001], p * 1.15, p * 0.07).castShadow = false;
   }
-  return { show, pixelOf, ring };
+  return { show, pixelOf, ring, frame: white, ink: glass.uniforms.uInk };
 }
 
 /** A keycap: a rounded box pinched towards its top. */

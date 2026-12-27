@@ -26,3 +26,5 @@
 - Material `opacity` can change every frame at no cost, but switching `transparent` compiles a new shader. Things that fade are transparent from the start.
 - Starting a flight resets the stop it goes to. Anything the visitor can touch before the flight has to be stored outside the scene and applied after it starts.
 - Changing the size of the picture waits for every frame the graphics chip still has queued: up to 200 ms when it has fallen behind, which is just when the site lowers its sharpness. Skip drawing while three frames are waiting. A frame counter based on `requestAnimationFrame` does not see skipped frames, so count draws.
+- Anything that depends on the current stop flips in one frame when the visitor leaves it. Fade it by time instead. To find such jumps, compare small tiles of the picture and include the frame of the press itself: an average over the whole picture misses a thin line that vanishes.
+- On a low battery macOS slows the graphics chip so far that the site lowers its sharpness within seconds. Measure on mains power.

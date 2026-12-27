@@ -542,15 +542,15 @@ export async function buildComputer() {
   });
   const reach = new THREE.Box3(new THREE.Vector3(0, -H / 2, 0), new THREE.Vector3(W, H / 2, 0));
   /** Some flights pass through the pane while it swings. It clears as the camera gets close, or the whole picture would flicker. */
-  const clearPane = (camera: THREE.Vector3) => {
-    glass.opacity = mats.glass.opacity * ramp(reach.distanceToPoint(door.worldToLocal(camera.clone())), 0.5, 4);
+  const clearPane = (camera: THREE.Vector3, show: number) => {
+    glass.opacity = mats.glass.opacity * show * ramp(reach.distanceToPoint(door.worldToLocal(camera.clone())), 0.5, 4);
+    door.visible = show > 0;
   };
   for (const s of [-1, 1]) box(door, mats.shell, [W - 0.09, s * 0.7, 0.02], [0.05, 0.3, 0.05], 0.015);
 
-  // --- Paths that data takes. Hidden until something travels along them.
+  // --- Paths that data takes. They light up when something travels along them.
   const path = (points: V3[]): THREE.Mesh => {
-    const t = tube(group, signal(dataColor, 0.7), points, 0.008, 6);
-    t.visible = false;
+    const t = tube(group, signal(dataColor, 0.7, true), points, 0.008, 6);
     t.castShadow = t.receiveShadow = false;
     return t;
   };

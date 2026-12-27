@@ -159,9 +159,11 @@ export function buildHeap(parent: THREE.Object3D) {
     const id = `${key}/${wide}`;
     let k = labels.get(id);
     if (!k) {
-      k = new Card(g, T * 15.9, T * 1.0, 1100, (c) => {
-        write(c, text.split('|')[0], 0.014, T * 0.78, T * 0.86);
-        write(c, text.split('|')[1], T * 15.6, T * 0.78, T * 0.82, QUIET, SANS, 'right');
+      // The rows are lower on a phone, so the words fill more of them.
+      const big = wide ? 1 : 1.24;
+      k = new Card(g, T * 15.9, T * big, 1100, (c) => {
+        write(c, text.split('|')[0], 0.014, T * 0.78 * big, T * 0.86 * big);
+        write(c, text.split('|')[1], T * 15.6, T * 0.78 * big, T * 0.82 * big, QUIET, SANS, 'right');
       });
       labels.set(id, k);
     }
@@ -262,8 +264,7 @@ function openChip(stick: THREE.Group, chip: THREE.Mesh) {
   });
   const target: V3 = [0.013, 0.021, 0];
   const face = put(g, new THREE.Mesh(ringPlane(w, h, target[0], target[1]), dieMaterial(plan, 1, 4e-6)), [target[0], target[1], 0.0052]);
-  const rim = signal(letterColor, 0.9);
-  rim.transparent = true;
+  const rim = signal(letterColor, 0.9, true);
   const frame = put(g, new THREE.Group(), [0, 0, 0.006]);
   for (const s of [-1, 1]) {
     box(frame, rim, [s * 0.0545, 0, 0], [0.0022, 0.1212, 0.002]).castShadow = false;
@@ -426,8 +427,9 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
         k.group.scale.setScalar(Math.max(0.001, s));
         k.group.visible = s > 0.002;
       });
-      thread.reach(c.quiet > 0.02 ? 0 : clamp((t - 1.4) / 4.6));
-      open.frame.visible = t > 5.4 || c.lift > 0;
+      // It draws back along its path as the cards leave.
+      thread.reach(clamp((t - 1.4) / 4.6) * ramp(c.out, 0.5, 1) * (1 - ramp(c.quiet, 0, 0.6)));
+      open.rim.opacity = Math.max(ramp(t, 5.4, 5.9), ramp(c.lift, 0, 0.3));
       lid.position.z = LID + 0.05 * ramp(c.lift, 0, 0.6);
       lid.position.y = stick.chips[j!.home.chip].position.y + 0.2 * ramp(c.lift, 0.3, 1);
       lid.rotation.x = -0.9 * ramp(c.lift, 0.3, 1);

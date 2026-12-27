@@ -1,13 +1,15 @@
 /**
- * Flies every flight frame by frame and lists each frame that changes far more than the frames around it: something popped in or out.
- * Run `npm run dev -- --port 5199` first, then `node scripts/flights.mjs`. It takes about six minutes and should list nothing.
+ * Flies every flight frame by frame. Lists each frame in which some part of the picture changes far more than in the frames around it:
+ * something popped in or out there.
+ * Run `npm run dev -- --port 5199` first, then `node scripts/flights.mjs`. It takes about six minutes.
+ * A line with a few tiles is usually a part flying close past the camera. Look at anything larger, or with others near 0.
  */
 import { chromium } from '@playwright/test';
 
 const STOPS = ['desk', 'key', 'computer', 'system', 'processor', 'transistor', 'heap', 'lens', 'cells', 'pixel', 'return'];
 const next = STOPS.slice(1).map((s, i) => [STOPS[i], s]);
 // Back goes the other way, and a link or a press of the title can cross several stops at once.
-const far = ['processor desk', 'transistor computer', 'computer processor', 'computer cells', 'desk heap', 'heap desk', 'desk pixel'].map((s) => s.split(' '));
+const far = ['processor desk', 'transistor computer', 'computer processor', 'computer cells', 'desk heap', 'heap desk', 'desk pixel', 'return desk'].map((s) => s.split(' '));
 const flights = [...next, ...next.map(([a, b]) => [b, a]), ...far];
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
@@ -31,21 +33,38 @@ for (const [width, height] of [[1440, 900], [390, 844]]) for (const theme of ['n
       director.clock.value += 13;
       director.time += 13;
       for (let i = 0; i < 20; i++) director.frame(1 / 60);
-      travel(to);
-      const change = [];
+      // How much each tile of the picture, 9 by 9 dots, changed since the frame before.
+      const wide = small.width / 9, change = [];
       let was;
-      for (let i = 0, after = 0; after < 90 && i < 600; i++) {
+      const step = () => {
         director.frame(1 / 60);
         c.drawImage(view, 0, 0, small.width, small.height);
-        const now = c.getImageData(0, 0, small.width, small.height).data;
-        if (was) change.push(now.reduce((sum, v, j) => sum + Math.abs(v - was[j]), 0) / now.length);
+        const now = c.getImageData(0, 0, small.width, small.height).data, tiles = new Float32Array((wide * small.height) / 9);
+        if (was) {
+          for (let j = 0; j < now.length; j++) tiles[Math.floor((j >> 2) / small.width / 9) * wide + Math.floor(((j >> 2) % small.width) / 9)] += Math.abs(now[j] - was[j]) / 243;
+          change.push(tiles);
+        }
         was = now;
-        if (!director.stage.flying && !director.next) after++;
+      };
+      // Start before the press, so that a jump on the press itself stands out.
+      for (let i = 0; i < 5; i++) step();
+      travel(to);
+      for (let i = 0, after = 0; after < 20 && i < 900; i++) {
+        step();
+        if (!director.stage.flying && !director.route.length) after++;
         if (i % 40 === 0) await new Promise((r) => setTimeout(r));
       }
-      return change.flatMap((v, i) => {
-        const near = [-3, -2, -1, 1, 2, 3].map((d) => change[i + d] ?? v).sort((a, b) => a - b)[4];
-        return v > near * 1.6 && v > near + 0.9 ? [`frame ${i + 1}: ${v.toFixed(1)}, others up to ${near.toFixed(1)}`] : [];
+      return change.flatMap((tiles, i) => {
+        let most = 0, others = 0, count = 0;
+        tiles.forEach((v, k) => {
+          // Something that moves comes from a neighbouring tile. Something that pops does not.
+          let near = 0;
+          for (const d of [-3, -2, -1, 1, 2, 3]) for (const y of [-wide, 0, wide]) for (const x of [-1, 0, 1]) near = Math.max(near, change[i + d]?.[k + y + x] ?? 0);
+          if (v < near * 1.8 + 6) return;
+          count++;
+          if (v > most) [most, others] = [v, near];
+        });
+        return count ? [`frame ${i - 3}: ${count} tiles, up to ${most.toFixed(0)}, others up to ${others.toFixed(0)}`] : [];
       });
     }, [STOPS.indexOf(from), STOPS.indexOf(to)]);
     found += pops.length;
@@ -55,4 +74,3 @@ for (const [width, height] of [[1440, 900], [390, 844]]) for (const theme of ['n
 }
 await browser.close();
 console.log(`${found} pops in ${flights.length * 4} flights`);
-process.exitCode = found ? 1 : 0;

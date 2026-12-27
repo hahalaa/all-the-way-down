@@ -294,7 +294,10 @@ function placeLabels(): void {
   const { stage } = director!, list = stage.flying ? [] : director!.labels();
   const live = new Set(list.map((l) => l.id));
   for (const [id, s] of shown) if (!live.has(id)) {
-    for (const e of [s.tag, ...s.marks]) e.remove();
+    for (const e of [s.tag, ...s.marks]) {
+      e.classList.add('gone');
+      setTimeout(() => e.remove(), 200);
+    }
     shown.delete(id);
   }
   if (!list.length) return void (chosen.key = '');
@@ -367,6 +370,8 @@ class Still {
   /** Set once a letter has been pressed. The camera moves in, so the picture no longer follows the window. */
   private moving = false;
   constructor() {
+    // Nothing shows before the picture is there to fade in.
+    this.img.onload = () => this.box.classList.add('in');
     this.box.append(this.img);
     view.before(this.box);
   }
