@@ -164,7 +164,8 @@ function travel(to: number, cut = false, step = true): void {
   // The button that was pressed is gone, so continue from the new heading.
   caption.querySelector<HTMLElement>('h1, h2')?.focus({ preventScroll: true });
   fit();
-  director?.go(STOPS[here.stop].id as StopId, { cut, calm: calm.matches });
+  // While the still fades, the camera belongs to it. The flight starts when it has gone.
+  if (!still) director?.go(STOPS[here.stop].id as StopId, { cut, calm: calm.matches });
 }
 
 function showTheme(): void {
@@ -212,7 +213,9 @@ function clearing(): Free {
   const w = innerWidth, h = innerHeight, c = caption.getBoundingClientRect();
   if (c.width > w * 0.9) {
     const top = $('gauge').getBoundingClientRect().bottom + 8;
-    return { x: 0.02, y: top / h, w: 0.96, h: Math.max(0.2, (c.top - top - 8) / h) };
+    // What a part is for may take a second line. That line covers the foot of the case, so the names stay where they are.
+    const more = part ? $('part').offsetHeight - 23 : 0;
+    return { x: 0.02, y: top / h, w: 0.96, h: Math.max(0.2, (c.top + more - top - 8) / h) };
   }
   if (h <= SHORT) {
     const left = c.right + 12, top = $('theme').getBoundingClientRect().bottom + 6;
@@ -404,12 +407,10 @@ class Still {
   private now(): DOMMatrix {
     return new DOMMatrix(getComputedStyle(this.box).transform);
   }
-  /** Put the live camera where this picture is now, then fade the picture out from under it. */
-  handOver(d: Director): void {
+  /** Put the live camera where this picture is now. Called for every frame while the picture fades out over it, `dt` seconds apart. */
+  handOver(d: Director, dt = 0): void {
     const s = STILL[this.shape], m = this.now(), free = clearing();
-    d.stage.replaceStill(s.from, m.a * s.unit, m.e + s.x * m.a - (free.x + free.w / 2) * innerWidth, m.f + s.y * m.a - (free.y + free.h / 2) * innerHeight);
-    this.box.style.transform = m.toString();
-    this.box.classList.remove('moving');
+    d.stage.replaceStill(s.from, m.a * s.unit, m.e + s.x * m.a - (free.x + free.w / 2) * innerWidth, m.f + s.y * m.a - (free.y + free.h / 2) * innerHeight, dt);
   }
   remove(): void {
     this.box.remove();
@@ -467,6 +468,7 @@ function run(look: typeof import('./scene/look')): void {
     const busy = director!.stage.flying || t !== goal || now - touched < 20_000;
     // Nobody is moving anything: draw half as often and let the machine cool down.
     if (!busy && (skip = !skip)) return;
+    if (director!.stage.behind) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     if (busy && !document.hidden) {
       frames++;
@@ -474,6 +476,7 @@ function run(look: typeof import('./scene/look')): void {
     }
     last = now;
     if (t !== goal) look.setThemeMix(calm.matches ? goal : goal > t ? Math.min(1, t + dt / 2.4) : Math.max(0, t - dt / 2.4));
+    still?.handOver(director!, dt);
     director!.frame(dt);
     placeLabels();
     showRuler(director!.stage.scaleOf * 0.1 * innerWidth);

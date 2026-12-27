@@ -9,6 +9,12 @@ await Promise.all(['night', 'afternoon'].map(async (theme) => {
   await page.routeWebSocket(/./, () => {});
   await page.goto(`http://localhost:5199/#desk/a/${theme}`);
   await page.waitForSelector('html[data-ready]');
+  // Two pages share the graphics chip here, so do not let the site lower its own quality.
+  await page.evaluate(() => {
+    const { stage } = window.director;
+    stage.soften = () => {};
+    stage.quality.fine = true;
+  });
   await page.addStyleTag({ content: '#caption, header, #gauge, #labels { display: none !important }' });
   await page.waitForTimeout(4000);
   for (const [stop, time] of Object.entries(WHEN)) {

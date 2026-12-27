@@ -33,6 +33,11 @@ export type Quality = { pixels: number; fine: boolean };
 
 /** Where things wait while the stage gets ready: seen by no camera, or only by the lights. */
 const HIDDEN = 1, SHADOW = 2;
+/** Seconds the camera takes to leave the still behind. */
+const EASE = 2.4;
+// Shadows end where their map ends. Fade them out there, or a hard edge sweeps across the walls as the camera flies.
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );',
+  'vec2 rim = abs( shadowCoord.xy * 2. - 1. ); return mix( 1.0, shadow, shadowIntensity * ( 1. - smoothstep( .75, 1., max( rim.x, rim.y ) ) ) );');
 type Program = { isReady(): boolean };
 
 /** Light for reflections, painted as a simple room of glowing panels. */
@@ -123,17 +128,23 @@ export class Stage {
   /** Reduced motion: hold the old picture and dissolve to the new one. */
   private dissolve = 0;
   /** The difference between this camera and the one that took the still, easing away once the live picture has replaced it. */
-  private carry = { stretch: 1, x: 0, y: 0, left: 0 };
+  private carry = { stretch: 1, dist: 1, x: 0, y: 0, left: 0 };
+  /** How fast the still was moving when it was replaced, each second. The camera keeps that speed and loses it gently. */
+  private drift = { zoom: 0, x: 0, y: 0 };
   private w = 1;
   private h = 1;
   scaleOf = 1;
   /** Set when nothing that casts a shadow is moving, so the shadows can be kept. */
   still = false;
   private lightAt = -1;
+  private moving = true;
+  private queued: WebGLSync[] = [];
+  private gl: WebGL2RenderingContext;
 
   constructor(canvas: HTMLCanvasElement, private worlds: Record<WorldName, World>, private quality: Quality) {
     // Without a working graphics chip this fails, and the visitor gets the illustrated page instead of a slideshow.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, failIfMajorPerformanceCaveat: true });
+    this.gl = this.renderer.getContext() as WebGL2RenderingContext;
     this.renderer.info.autoReset = false;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -167,22 +178,39 @@ export class Stage {
   }
 
   private aim(): void {
-    const { w, h, free, carry } = this, k = ramp(carry.left, 0, 1);
+    const { w, h, free, carry, drift } = this, k = ramp(carry.left, 0, 1), on = this.coast();
     for (const c of [this.camera, this.child]) {
       c.aspect = w / h;
-      c.setViewOffset(w, h, (0.5 - (free.x + free.w / 2)) * w - carry.x * k, (0.5 - (free.y + free.h / 2)) * h - carry.y * k, w, h);
+      c.setViewOffset(w, h, (0.5 - (free.x + free.w / 2)) * w - carry.x * k - drift.x * on, (0.5 - (free.y + free.h / 2)) * h - carry.y * k - drift.y * on, w, h);
     }
+  }
+  /** Seconds of drift still in the camera: starts at full speed, ends at rest where it would have been without any. */
+  private coast(): number {
+    const { left } = this.carry;
+    return EASE * Math.max(0, 1 - left) * left * left;
   }
 
   /**
    * Stand exactly where the still picture was taken from, so the live picture can replace it unseen.
    * `from` is that camera's distance, `unit` the size of 10 cm in CSS pixels now, and `x` and `y` how far the middle has moved.
+   * Called for every frame while the picture fades, `dt` seconds apart, so that both move as one.
    */
-  replaceStill(from: number, unit: number, x: number, y: number): void {
-    this.pose = { ...this.pose, dist: this.h / (2 * HALF_VIEW * unit) };
-    // The part above 1 keeps the camera still for 0.7 seconds, while the picture fades.
-    this.carry = { stretch: from / this.pose.dist, x, y, left: 1 + 0.7 / 2.4 };
-    this.aim();
+  replaceStill(from: number, unit: number, x: number, y: number, dt: number): void {
+    const was = this.carry, dist = this.h / (2 * HALF_VIEW * unit);
+    this.drift = dt ? { zoom: Math.log(dist / was.dist) / dt, x: (x - was.x) / dt, y: (y - was.y) / dt } : { zoom: 0, x: 0, y: 0 };
+    this.pose = { ...this.pose, dist };
+    // The coming frame takes `dt` off again.
+    this.carry = { stretch: from / dist, dist, x, y, left: 1 + dt / EASE };
+  }
+
+  /**
+   * Whether the graphics chip still has three frames to finish. A longer queue shows everything later,
+   * and `soften` would have to wait for all of it.
+   */
+  get behind(): boolean {
+    const { gl, queued } = this;
+    while (queued.length && gl.getSyncParameter(queued[0], gl.SYNC_STATUS) !== gl.UNSIGNALED) gl.deleteSync(queued.shift()!);
+    return queued.length > 2;
   }
 
   /** Draw at a lower resolution when the device cannot keep up. */
@@ -232,7 +260,7 @@ export class Stage {
 
   /** Until the graphics chip and then the page have caught up. Otherwise work piles up and the page stops answering. */
   settle(): Promise<void> {
-    const gl = this.renderer.getContext() as WebGL2RenderingContext, mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!;
+    const { gl } = this, mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!;
     gl.flush();
     return new Promise((done) => {
       const look = () => {
@@ -336,7 +364,7 @@ export class Stage {
     this.frame(0, 0);
     await this.settle();
     // Start at a sharpness this device can keep up with.
-    const gl = renderer.getContext();
+    const { gl } = this;
     for (let tries = 0; tries < 8; tries++) {
       let best = Infinity;
       for (let i = 0; i < 8; i++) {
@@ -360,7 +388,7 @@ export class Stage {
   private advance(dt: number): void {
     for (const k of ['yaw', 'pitch', 'zoom'] as const) this.eased[k] += (this.look[k] - this.eased[k]) * (1 - Math.exp(-dt * 9));
     if (this.carry.left > 0) {
-      this.carry.left = Math.max(0, this.carry.left - dt / 2.4);
+      this.carry.left = Math.max(0, this.carry.left - dt / EASE);
       this.aim();
     }
     if (this.dissolve > 0) this.dissolve = Math.max(0, this.dissolve - dt / 0.7);
@@ -394,13 +422,18 @@ export class Stage {
     }
   }
 
+  /** How much further away the camera is than its pose says. */
+  private nudge(): number {
+    return Math.exp(this.eased.zoom + this.drift.zoom * this.coast());
+  }
+
   private place(cam: THREE.PerspectiveCamera, p: Pose, w: World): number {
     const { at, turn, scale } = w.anchor;
     const swing = new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.eased.pitch, this.eased.yaw, 0, 'YXZ'));
     const back = p.turn.clone().multiply(swing);
     // From further away through a longer lens, the subject keeps its size.
     cam.zoom = 1 + (this.carry.stretch - 1) * ramp(this.carry.left, 0, 1);
-    const dist = p.dist * Math.exp(this.eased.zoom) * cam.zoom;
+    const dist = p.dist * this.nudge() * cam.zoom;
     const undo = turn.clone().invert();
     cam.quaternion.copy(undo).multiply(back);
     // Subtract the anchor first: at this depth the difference is all that matters.
@@ -430,21 +463,25 @@ export class Stage {
     this.key.shadow.normalBias = reach * 0.006;
   }
 
-  private draw(p: Pose, to: THREE.WebGLRenderTarget): { cam: THREE.PerspectiveCamera; focus: number; mix: number; second: THREE.Texture | null } {
+  private draw(p: Pose, to: THREE.WebGLRenderTarget): { cam: THREE.PerspectiveCamera; focus: number; mix: number; effects: number; second: THREE.Texture | null } {
     const { desk } = this.worlds;
-    let main = desk, blend = 0, inner: World | undefined;
+    let main = desk, blend = 0, effects = 1, inner: World | undefined;
     for (const w of [this.worlds.switch, this.worlds.cells]) {
       const d = p.at.distanceTo(w.anchor.at) / w.anchor.scale + p.dist / w.anchor.scale;
       const k = clamp((Math.log(d) - Math.log(w.near[0])) / (Math.log(w.near[1]) - Math.log(w.near[0])));
       if (k > 0) {
         inner = w;
         blend = k;
+        // Contact shadows and focus blur fade out with the outer world and back in once the inner one has the picture.
+        effects = k < 1 ? 1 - k : clamp(Math.log(w.near[1] / d) / Math.log(3));
       }
     }
     let second: THREE.Texture | null = null;
     const paint = (w: World, cam: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget) => {
       const d = this.place(cam, p, w);
       if (w === desk) this.shine(p.at, p.dist);
+      // Asked for each world, because the first one drawn uses the request up.
+      this.renderer.shadowMap.needsUpdate = this.moving;
       this.renderer.setRenderTarget(target);
       this.renderer.render(w.scene, cam);
       return d;
@@ -455,19 +492,19 @@ export class Stage {
       second = this.post.b.texture;
     }
     const focus = paint(main, this.camera, to);
-    return { cam: this.camera, focus, mix: blend, second };
+    return { cam: this.camera, focus, mix: blend, effects, second };
   }
 
   frame(dt: number, time: number): void {
     this.advance(dt);
     this.around.refresh();
     this.renderer.info.reset();
-    this.renderer.shadowMap.needsUpdate = !this.still || this.flying || this.lightAt !== theme.t;
+    this.moving = !this.still || this.flying || this.lightAt !== theme.t;
     this.lightAt = theme.t;
     const u = this.post.finalPass.uniforms;
     const r = this.draw(this.pose, this.post.a);
-    if (this.dissolve > 0) Object.assign(r, { mix: this.dissolve, second: this.post.b.texture });
-    this.scaleOf = (this.pose.dist * Math.exp(this.eased.zoom) * 2 * HALF_VIEW) / this.h;
+    if (this.dissolve > 0) Object.assign(r, { mix: this.dissolve, effects: 1 - this.dissolve, second: this.post.b.texture });
+    this.scaleOf = (this.pose.dist * this.nudge() * 2 * HALF_VIEW) / this.h;
     u.uDay.value = theme.t;
     u.uTime.value = time;
     u.uExposure.value = mix(1.95, 0.84, theme.t);
@@ -475,10 +512,12 @@ export class Stage {
     u.uHaze.value.setRGB(mix(0.0012, 0.012, theme.t), mix(0.0018, 0.008, theme.t), mix(0.0035, 0.003, theme.t));
     this.post.finish(r.cam, r.focus, {
       mix: r.mix, second: r.second,
-      ao: this.quality.fine ? 0.85 * (1 - (r.second ? r.mix : 0)) : 0,
-      blur: this.quality.fine ? 1 - (r.second ? r.mix : 0) : 0,
+      ao: this.quality.fine ? 0.85 * r.effects : 0,
+      blur: this.quality.fine ? r.effects : 0,
       aperture: 0.9 * this.pose.aperture,
     });
+    const done = this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (done) this.queued.push(done);
   }
 
   /** Where a point in the current world lands in the window, in CSS pixels. Null when it is behind the camera. */

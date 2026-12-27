@@ -4,12 +4,15 @@
  */
 import * as THREE from 'three';
 import { dataColor, mats, mix, onTheme, printed, signal } from './look';
-import { bake, box, breathe, BLUE, canvas, copies, GREEN, mesh, MONO, put, RED, rod, seeded, sheet, tube, unitBox, type Spot, type V3 } from './kit';
+import { bake, box, breathe, BLUE, canvas, copies, GREEN, mesh, MONO, put, ramp, RED, rod, seeded, sheet, tube, unitBox, type Spot, type V3 } from './kit';
 
 const BOARD = { w: 2.44, h: 3.05 };
 export const CPU: V3 = [0.98, 2.12, 0];
 export const STICKS = [1.64, 1.82];
-export const STICK = { w: 1.3335, h: 0.3125, y: 2.13 };
+/** `z` is where it sits in its slot, and `out` how far it is pulled to leave it. */
+export const STICK = { w: 1.3335, h: 0.3125, y: 2.13, z: 0.06, out: 0.9 };
+/** Standing in the slot, chips facing the processor. */
+export const STICK_TURN = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
 
 type Pen = CanvasRenderingContext2D;
 
@@ -470,10 +473,7 @@ export async function buildComputer() {
   const cool = put(inside, cooler(), [cx, cy, 0]);
   const sticks = STICKS.map((x) => {
     const s = memoryStick();
-    // Standing in the slot, chips facing the processor.
-    put(inside, s.group, [x, STICK.y, 0.06], [Math.PI / 2, 0, -Math.PI / 2, ]);
-    s.group.rotation.set(0, 0, 0);
-    s.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
+    put(inside, s.group, [x, STICK.y, STICK.z]).quaternion.copy(STICK_TURN);
     return s;
   });
   const card = put(inside, graphicsCard(), [-0.02, 1.2, 0.06]);
@@ -534,8 +534,17 @@ export async function buildComputer() {
 
   // --- The glass side, hinged at the back edge
   const door = put(group, new THREE.Group(), [X0 + 0.02, my, Z1 + 0.02]);
-  const pane = box(door, mats.glass, [W / 2, 0, 0], [W, H - 0.02, 0.035], 0.012);
+  const glass = mats.glass.clone(), pane = box(door, glass, [W / 2, 0, 0], [W, H - 0.02, 0.035], 0.012);
   pane.renderOrder = 5;
+  onTheme(() => {
+    glass.color.copy(mats.glass.color);
+    glass.roughness = mats.glass.roughness;
+  });
+  const reach = new THREE.Box3(new THREE.Vector3(0, -H / 2, 0), new THREE.Vector3(W, H / 2, 0));
+  /** Some flights pass through the pane while it swings. It clears as the camera gets close, or the whole picture would flicker. */
+  const clearPane = (camera: THREE.Vector3) => {
+    glass.opacity = mats.glass.opacity * ramp(reach.distanceToPoint(door.worldToLocal(camera.clone())), 0.5, 4);
+  };
   for (const s of [-1, 1]) box(door, mats.shell, [W - 0.09, s * 0.7, 0.02], [0.05, 0.3, 0.05], 0.015);
 
   // --- Paths that data takes. Hidden until something travels along them.
@@ -561,5 +570,5 @@ export async function buildComputer() {
   // Parts without a name that look like something a name could belong to: two drive covers, the battery and the card slots at the back.
   const others = [block(2.91, 1.12, -0.06, 3.53, 1.98, 0.03), block(2.91, 0.07, -0.06, 3.53, 0.93, 0.03), block(1.18, 0.13, 0, 1.42, 0.37, 0.06), block(-0.2, -0.1, 0.1, -0.16, 1.25, 1.3)];
 
-  return { group, inside, board, lights, outlines, others, cooler: cool, sticks, card, door, paths, fans: [...fans, ...(cool.userData.fans as THREE.Object3D[]), ...(card.userData.fans as THREE.Object3D[])] };
+  return { group, inside, board, lights, outlines, others, cooler: cool, sticks, card, door, clearPane, paths, fans: [...fans, ...(cool.userData.fans as THREE.Object3D[]), ...(card.userData.fans as THREE.Object3D[])] };
 }

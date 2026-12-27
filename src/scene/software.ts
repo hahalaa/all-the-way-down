@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mats, printed, signal, letterColor, dataColor, LETTER, mix } from './look';
 import { box, canvas, clamp, MONO, put, ramp, SANS, type V3 } from './kit';
 import { Card, Thread, Tiles } from './paper';
-import { memoryStick, STICK } from './computer';
+import { memoryStick, STICK, STICK_TURN, STICKS } from './computer';
 import { dieMaterial, ringPlane } from './processor';
 import { System, type Program } from '../model/system';
 import { CODE, REGIONS, type Journey } from '../model/app';
@@ -293,6 +293,18 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
   const LID = 0.0156;
   let j: Journey | undefined, wide: boolean | undefined;
 
+  // The stick on show is the one from the slot: it is pulled out there, then flies here and turns to face us.
+  const home = new THREE.Vector3(), slot = new THREE.Vector3(), facing = new THREE.Quaternion();
+  let size = 1;
+  const place = (k: number) => {
+    slot.set(STICKS[j!.home.stick], STICK.y, STICK.z + STICK.out + STICK.h / 2).sub(g.position);
+    stage.position.lerpVectors(slot, home, k);
+    // Swing out in front of the cards.
+    stage.position.z += 0.8 * Math.sin(k * Math.PI);
+    stage.quaternion.slerpQuaternions(STICK_TURN, facing, k);
+    stage.scale.setScalar(mix(1, size, k));
+  };
+
   const layout = (landscape: boolean) => {
     wide = landscape;
     for (const c of cards.splice(0)) c.remove();
@@ -348,8 +360,8 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
       });
       table.group.position.set(0, -0.07, 0);
       cards.push(code, view, table);
-      stage.position.set(0, -0.52, 0.02);
-      stage.scale.setScalar(1.36);
+      home.set(0, -0.52, 0.02);
+      size = 1.36;
       lead.push(code.point(0.62, 0.588), code.point(0.985, 0.588), code.point(1.02, 0.5), view.point(0.0, 0.452), view.point(0.09, 0.424), view.point(0.82, 0.424), view.point(0.91, 0.412),
         view.point(0.965, 0.45), view.point(1.0, 0.56), view.point(0.98, 0.74), table.point(1.41, 0.1), table.point(1.335, 0.146), table.point(1.4, 0.2), table.point(1.385, 0.32), table.point(1.26, 0.385));
     } else {
@@ -374,17 +386,18 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
       });
       table.group.position.set(0, -0.085, 0);
       cards.push(code, view, table);
-      stage.position.set(0, -0.385, 0.02);
-      stage.scale.setScalar(0.9);
+      home.set(0, -0.385, 0.02);
+      size = 0.9;
       lead.push(code.point(0.86, 0.115), code.point(1.12, 0.118), view.point(1.18, 0.06), view.point(1.14, 0.135), view.point(1.17, 0.23), table.point(1.17, 0.08), table.point(1.0, 0.178), table.point(0.66, 0.196), table.point(0.52, 0.25));
     }
     // On to the real chip.
+    place(1);
     stage.updateMatrix();
     const chip = stick.chips[j.home.chip].position.clone().add(new THREE.Vector3(0, -STICK.h / 2, 0.012)).applyMatrix4(stage.matrix);
     const last = lead.at(-1)!;
     const bend = last.clone().lerp(chip, 0.5).add(new THREE.Vector3(0, 0.03, 0.05));
     for (const p of lead) p.z += 0.012;
-    const top = chip.clone().add(new THREE.Vector3(0, 0.055 * stage.scale.x, 0.012));
+    const top = chip.clone().add(new THREE.Vector3(0, 0.055 * size, 0.012));
     thread.route([...lead, bend, top], 2.4);
   };
   let frames: number[] = [];
@@ -406,6 +419,8 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
       g.visible = c.out > 0.001;
       if (!g.visible) return;
       if (wide !== landscape) layout(landscape);
+      stage.visible = c.out >= 0.5;
+      place(ramp(c.out, 0.5, 1));
       cards.forEach((k, i) => {
         const s = ramp(c.out, 0.1 + i * 0.12, 0.6 + i * 0.12) * (1 - c.quiet);
         k.group.scale.setScalar(Math.max(0.001, s));

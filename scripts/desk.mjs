@@ -40,7 +40,7 @@ for (const shape of ['wide', 'tall']) for (const theme of ['night', 'afternoon']
     d.resize = () => {};
     d.stage.resize(s.w, s.h, { x: s.x / s.w - 0.5, y: s.y / s.h - 0.5, w: 1, h: 1 });
     d.stage.go(d.shot('desk'), 0);
-    d.stage.replaceStill(s.from, s.unit, 0, 0);
+    d.stage.replaceStill(s.from, s.unit, 0, 0, 0);
     d.clock.value = 0.8;
     d.stage.still = false;
     d.stop = 'desk';

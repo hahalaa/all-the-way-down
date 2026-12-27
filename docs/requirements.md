@@ -30,9 +30,10 @@ The heap's allocator and the operating system's services run in TypeScript, outs
 - The memory is two 16 GB sticks of eight chips each. Chips, sticks and banks are chosen by a simple mapping; real controllers scramble it further.
 - All words live in `src/content/stops.ts` and are used by the page, screen readers and the version without 3D.
 - Every claim has an entry in `src/content/claims.ts`. A test fails if a claim is missing or unused.
-- The first thing on screen is a picture of the desk, with real buttons over it. Pressing a letter moves the picture towards that key while the 3D scene gets ready behind it. The live scene then starts from exactly the same view. `scripts/desk.mjs` takes these pictures; run it again whenever the desk changes, or the change to live 3D will show.
+- The first thing on screen is a picture of the desk, with real buttons over it. Pressing a letter moves the picture towards that key while the 3D scene gets ready behind it. The live scene follows the picture while it fades out, then carries on at the speed the picture was moving. `scripts/desk.mjs` takes these pictures; run it again whenever the desk changes, or the change to live 3D will show.
 - A link to a later stop also opens on the desk, with that stop's words beside it, and flies there once the scene is live. The flight goes through the parts on the way: the processor for a transistor, the memory chip for its cells.
 - A letter pressed or a switch moved before the scene is live stays that way when it takes over.
+- Nothing may appear or vanish in a single frame during a flight. `scripts/flights.mjs` flies all of them, both ways, and lists any frame that jumps.
 - Every stop is made ready before the live scene appears, so the first trip to a stop is as smooth as the next.
 - Sharpness starts at 1.1 device pixels for each CSS pixel on a laptop and 1.5 on a phone, and drops before the live scene appears if a few hidden frames are too slow. If more than one frame in ten is late after that, sharpness drops a little, then soft shadows and focus blur go, then sharpness drops again.
 - A name sits as close to its dot as it can without covering another name, a dot, a line, a card or a different part. `src/labels.ts` picks the place. Lines are drawn twice, light on dark, so they show on any background.
@@ -50,13 +51,15 @@ The budget is 95% of frames within 17 ms on a laptop and 34 ms on a phone, and n
 
 | | Before | After |
 | --- | --- | --- |
-| Desk on screen | 4.8 to 5.7 s | 0.08 s, or 0.29 s on a 10 Mbps connection |
+| Desk on screen | 4.8 to 5.7 s | 0.05 to 0.12 s, or 0.2 to 0.3 s on a 10 Mbps connection |
 | A pressed letter moves the picture | after 4.8 to 5.7 s | at once |
-| Longest freeze while loading | 4.4 to 5.2 s | 0.07 s |
-| Live 3D takes over | 4.8 to 5.7 s | 5.8 to 5.9 s, behind the picture of the desk; 1.9 s once the Mac has the shaders |
-| Longest live frame, laptop | 1,417 ms | 33 ms |
-| Longest live frame, phone size | 1,250 ms | 17 ms |
+| Longest freeze while loading | 4.4 to 5.2 s | 0.05 to 0.08 s in eleven runs, 0.13 s in the twelfth |
+| Live 3D takes over | 4.8 to 5.7 s | 6.1 to 7.2 s, behind the picture of the desk; 2 s once the Mac has the shaders |
+| Longest live frame, laptop | 1,417 ms | 33 to 50 ms in seven runs, 100 ms in the eighth |
+| Longest live frame, phone size | 1,250 ms | 17 ms in three runs, 83 ms in the fourth |
 | 95% of live frames within | 16.8 ms | 16.8 ms |
+
+When other programs slow the graphics chip, frames come late for a second or two until the sharpness drops. With a second browser straining the chip on purpose, the longest gap was 33 to 67 ms under moderate strain and 167 to 200 ms under heavy strain.
 
 The phone is the same laptop with a 390 x 844 window at 3x. That checks the layout and the smaller picture and says nothing about a phone's graphics chip.
 

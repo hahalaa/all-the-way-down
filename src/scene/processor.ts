@@ -193,7 +193,7 @@ export function buildProcessor(parent: THREE.Object3D, at: V3) {
   const HIGH = 0.0042;
   const blocks = BLOCKS.map((b, i) => {
     const o = put(city, new THREE.Group(), [(b.x + b.w / 2) * CORE.w, (b.y + b.h / 2) * CORE.h, 0]);
-    const side = new THREE.MeshPhysicalMaterial({ metalness: 0.5, roughness: 0.4 });
+    const side = new THREE.MeshPhysicalMaterial({ metalness: 0.5, roughness: 0.4, transparent: true });
     const lit = { value: 0 };
     const base = uniformPair('#2a3a52', '#b89c78');
     onTheme(() => side.color.copy(base.value));
@@ -206,7 +206,7 @@ export function buildProcessor(parent: THREE.Object3D, at: V3) {
     };
     side.customProgramCacheKey = () => `block${b.name === 'Cache' || b.name === 'Registers'}`;
     const m = box(o, side, [0, 0, 0], [b.w * CORE.w * 0.96, b.h * CORE.h * 0.95, HIGH], 0.0002);
-    return { o, m, lit, tall: b.tall, i };
+    return { o, m, side, lit, tall: b.tall, i };
   });
 
   // The visitor's letter as eight tiles, floating above the arithmetic unit, and the instruction beside it.
@@ -265,6 +265,8 @@ export function buildProcessor(parent: THREE.Object3D, at: V3) {
       for (const b of blocks) {
         const k = ramp(rise, b.i * 0.1, 0.55 + b.i * 0.1);
         b.o.visible = k > 0.001;
+        // Flat, a block would replace the pattern under it in one frame.
+        b.side.opacity = ramp(k, 0, 0.6);
         b.m.scale.z = Math.max(0.001, k * b.tall);
         b.m.position.z = (HIGH * b.tall * k) / 2;
         b.lit.value += ((b.i === step ? 1.5 : 0.22) - b.lit.value) * 0.12;

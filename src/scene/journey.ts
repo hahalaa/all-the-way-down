@@ -81,7 +81,7 @@ export class Director {
   private moves: Moves = { ...REST };
   private moved = 0;
   private flight = 2.4;
-  /** Leaving a small world: nothing may close until the camera has climbed out. */
+  /** Leaving the chip or a world inside it: nothing may close until the camera has climbed out. */
   private deep = false;
   /** Where a flight that goes by way of another stop ends. */
   private next: StopId | undefined;
@@ -227,7 +227,7 @@ export class Director {
     const target = { ...REST, ...STATES[stop] };
     // The cooler stays out of the way until the memory stick is back in its slot.
     if (this.next) target.cooler = 1;
-    this.deep = !o.cut && !o.calm && (this.stage.scaleOf < 1e-5);
+    this.deep = !o.cut && !o.calm && this.stage.scaleOf < 4e-4;
     this.from = o.cut || o.calm ? target : { ...this.moves };
     this.to = target;
     this.moved = o.cut || o.calm ? 1 : 0;
@@ -289,7 +289,7 @@ export class Director {
         const out = this.to[k] < this.from[k];
         // Out of a small world, the heap waits until the camera has passed the place where it stands.
         const late = this.deep && k === 'heap' ? 0.85 : k === 'system' || k === 'heap' || k === 'lens' || k === 'rise' ? 0.45 : k === 'turn' ? 0.35 : k === 'lid' ? 0.15 : 0;
-        this.moves[k] = mix(this.from[k], this.to[k], out ? (this.deep ? ramp(this.moved, 0.68, 1) : k === 'door' ? ramp(this.moved, 0.4, 0.9) : ramp(this.moved, 0, 0.5)) : ramp(this.moved, late, Math.min(1, late + 0.55)));
+        this.moves[k] = mix(this.from[k], this.to[k], out ? (this.deep ? ramp(this.moved, Math.max(0.68, 1 - 1.1 / this.flight), 1) : k === 'door' ? ramp(this.moved, 0.4, 0.9) : ramp(this.moved, 0, 0.5)) : ramp(this.moved, late, Math.min(1, late + 0.55)));
       }
     }
     this.apply(dt);
@@ -315,6 +315,7 @@ export class Director {
 
     pc.door.rotation.y = -1.95 * m.door;
     pc.door.visible = !(m.door === 1 && near < 0.004);
+    if (this.stage) pc.clearPane(this.stage.camera.position);
     // The cooler comes straight off, then settles on the desk beside the case.
     const c = m.cooler, side = ramp(c, 0.3, 1);
     pc.cooler.position.set(mix(CPU[0], 3.75, side), mix(CPU[1], -1.33, ramp(c, 0.35, 1)), mix(0, 1.9, ramp(c, 0, 0.5)) + 1.6 * side);
@@ -330,15 +331,15 @@ export class Director {
     this.lens.pose({ out: m.lens, lift: m.chip, quiet: m.quiet }, this.at('lens'), this.landscape);
     this.lens.open.rim.opacity = clamp(near / 6e-5 - 0.9);
     // The stick on show is the one from the slot.
-    pc.sticks.forEach((s, i) => (s.group.position.z = 0.06 + (i === j.home.stick ? 0.9 * ramp(m.lens, 0, 0.5) : 0)));
+    pc.sticks.forEach((s, i) => (s.group.position.z = STICK.z + (i === j.home.stick ? STICK.out * ramp(m.lens, 0, 0.5) : 0)));
     pc.sticks[j.home.stick].group.visible = m.lens < 0.5;
     const usb = stop === 'computer' && t > 0.5, irq = stop === 'system' && t > 1 && t < 9;
     pc.paths.usb.visible = usb;
     pc.paths.interrupt.visible = irq;
     this.toScreen.visible = stop === 'pixel' && t < 0;
-    this.pulse(this.toScreen, t);
-    this.pulse(pc.paths.usb, t);
-    this.pulse(pc.paths.interrupt, t);
+    this.pulse(this.toScreen, this.next ? ramp(this.moved, 0, 0.2) : 1);
+    this.pulse(pc.paths.usb);
+    this.pulse(pc.paths.interrupt);
 
     // The transistor plays by itself until the visitor takes over: voltage on, voltage off, fold, voltage on.
     const s = this.at('transistor');
@@ -351,9 +352,9 @@ export class Director {
     this.cells.pose(this.at('cells'));
   }
 
-  private pulse(path: THREE.Mesh, t: number): void {
+  private pulse(path: THREE.Mesh, strength = 1): void {
     const m = path.material as THREE.MeshBasicMaterial;
-    m.color.copy(dataColor.value).multiplyScalar(glow.value * (0.45 + 0.4 * Math.sin(t * 5)));
+    m.color.copy(dataColor.value).multiplyScalar(glow.value * (0.45 + 0.4 * Math.sin(this.clock.value * 5)) * strength);
   }
 
   /** What no name may cover, as the corners of boxes. */

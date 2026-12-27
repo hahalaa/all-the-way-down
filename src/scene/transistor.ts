@@ -172,9 +172,15 @@ export function buildTransistor(clock: { value: number }): World & {
     else for (const s of [-1, 1]) gates.push({ at: [s * (OUT * PF * 0.5 + 9), -1.7, i * PG], size: [OUT * PF, 5.6, 1.9] });
     for (let k = -14; k <= 14; k++) if (Math.abs(i) > 3 || Math.abs(k) > 2) tops.push({ at: [k * PF * 3 + ((i * 7) % 3) * PF, 2, (i + 0.5) * PG], size: [2.2, 4.5, 1.5] });
   }
-  copies(crowd, unitBox, silicon, fins);
-  copies(crowd, unitBox, wire, gates);
-  copies(crowd, unitBox, contact, tops);
+  // Their own copies of the materials, because they fade in and out on the way past.
+  const far = [silicon, wire, contact].map((m) => {
+    const copy = m.clone();
+    onTheme(() => copy.color.copy(m.color));
+    return copy;
+  });
+  copies(crowd, unitBox, far[0], fins);
+  copies(crowd, unitBox, far[1], gates);
+  copies(crowd, unitBox, far[2], tops);
 
   // --- Wiring overhead, with a clearing above the transistor. Each layer runs across the one below and is thicker.
   const layers: Spot[] = [];
@@ -212,8 +218,9 @@ export function buildTransistor(clock: { value: number }): World & {
     }
     y += tall * 2.1;
   }
-  const mesh = copies(crowd, unitBox, wire, layers);
-  mesh.castShadow = false;
+  copies(crowd, unitBox, far[1], layers).castShadow = false;
+  for (const m of far) m.transparent = true;
+  for (const o of crowd.children) o.renderOrder = -1;
 
   // --- Electrons
   const shape = new THREE.BufferGeometry();
@@ -253,6 +260,7 @@ export function buildTransistor(clock: { value: number }): World & {
     hot.value = ramp(c.volts, 0.05, SUPPLY);
     // Neighbours stay low until the transistor is folded and the camera draws back.
     crowd.visible = close < 0.98;
+    for (const m of far) m.opacity = ramp(close, 0.98, 0.6);
     crowd.scale.y = Math.max(0.001, 1 - close);
     crowd.position.y = -SIDE * close;
     // While it lies flat, the contacts stand at the far side so nothing hides the strip.
