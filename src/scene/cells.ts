@@ -1,6 +1,6 @@
 /**
  * Inside a memory chip: a forest of tiny capacitors, each above its own transistor. Units are 10 nm across.
- * Real capacitors are 40 or more times taller than they are wide; these are drawn shorter so they fit in view.
+ * Real capacitors can be more than 20 times taller than they are wide; these are drawn shorter so they fit in view.
  */
 import * as THREE from 'three';
 import { dataColor, glow, letterColor, mix, onTheme, uniformPair } from './look';
@@ -17,7 +17,7 @@ export function buildCells(): World & { prepare(j: Journey): void; pose(t: numbe
     low: ['#1d3557', '#f0d3a0'], high: ['#070d18', '#cfa368'], fog: [60, 420], reach: 46,
     night: { at: [30, 60, 24], color: '#9cbcff', power: 1.5 }, day: { at: [-62, 38, 46], color: '#ffd49a', power: 4.6 },
   });
-  const rowMetal = paint('#a35c35', '#c27a45', 0.3, 1), silicon = paint('#22364f', '#a9b48c', 0.35, 0.1);
+  const METAL = ['#a35c35', '#c27a45'] as const, rowMetal = paint(...METAL, 0.3, 1), silicon = paint('#22364f', '#a9b48c', 0.35, 0.1);
   const post = paint('#33475f', '#ead2a4', 0.32, 0.25), glass = paint('#a9c8ea', '#fff6e2', 0.05, 0, { transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
   const cap = paint('#8497ae', '#c99a5e', 0.3, 0.9);
 
@@ -47,7 +47,7 @@ export function buildCells(): World & { prepare(j: Journey): void; pose(t: numbe
   // The eight cells that hold the letter, cut open. In a real chip they sit in separate blocks along the same row.
   const front = put(scene, new THREE.Group(), [0, 0, 0]);
   const rowOn = rowMetal.clone();
-  const hot = uniformPair('#a35c35', '#c27a45');
+  const hot = uniformPair(...METAL);
   box(front, rowOn, [0, -0.4, 0], [600, 1.3, 1.5]);
   const charge = new THREE.MeshPhysicalMaterial({ roughness: 0.25, clearcoat: 1 });
   onTheme((t) => {

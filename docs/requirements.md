@@ -73,12 +73,12 @@ The heap's allocator and the operating system's services run in TypeScript, outs
 
 ## Where things are
 
-A pressed key goes through the code like this. `begin` in `src/main.ts` receives the letter and calls `takeJourney` in `src/model/app.ts`, which runs the notes app on the model processor and records every step. The result, a `Journey`, goes to the director in `src/scene/journey.ts`, which tells each scene what to show, and to `src/content/stops.ts`, which writes the words around it.
+A pressed key goes through the code like this. `begin` in `src/main.ts` receives the letter and calls `takeJourney` in `src/model/app.ts`, which runs the notes app on the model processor and records every step. The result, a `Journey`, goes to the director in `src/scene/journey.ts`, which hands it to each scene, and to `src/content/stops.ts`, which writes the words around it.
 
 - `src/model/`: the working models. They know nothing about the picture or the page.
 - `src/content/`: the words and the list of sources.
-- `src/scene/`: everything in 3D. `stage.ts` owns the camera and draws the worlds, `look.ts` holds every colour and material in both themes, and `more.ts` builds the scenes beyond the first ones.
-- `src/parts/`: one file for each part of the computer. A new file here is a new part, and nothing else has to change.
+- `src/scene/`: everything in 3D. `stage.ts` owns the camera and draws the worlds, `look.ts` holds the shared colours and materials in both themes, and `more.ts` builds the scenes beyond the first ones.
+- `src/parts/`: one file for each part of the computer. A new file here is a new part, with its page and its place in the search and the list. It names the claims it relies on, from `src/content/claims.ts`, and the box in the picture where it can be seen, so a part that is not drawn yet has to be drawn there too.
 - `src/main.ts` is the page itself: the link, the buttons, the menu and the flights. `explore.ts`, `playground.ts` and `what-if.ts` are the pages beyond the story, and arrive later through `rooms.ts`.
 
 ## Dependencies
@@ -96,6 +96,8 @@ The rest are for building and checking.
 | @playwright/test | Runs the site in a real Chrome with a graphics chip, and takes the still pictures |
 
 ## Speed
+
+`scripts/speed.mjs` takes these measurements.
 
 The budget is 95% of frames within 17 ms on a laptop and 34 ms on a phone, and no freeze over 100 ms. Measured on 28 December 2026, on mains power, with the built site, an empty cache, shaders the Mac had never compiled, and headless Chrome on an Apple M3. Another program was using a full processor core throughout. "Before" is the version of 26 December.
 

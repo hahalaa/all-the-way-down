@@ -11,7 +11,7 @@ const TIMES = { later: { write: [8, 9.8], switched: 10.3, told: 2.3 }, now: { wr
 
 const part = (t: number, [from, to]: readonly [number, number]) => Math.max(0, Math.min(1, (t - from) / (to - from)));
 
-export type Moment = {
+type Moment = {
   power: boolean;
   /** How much of the new version has arrived, from 0 to 1: in the operating system's copy, and in the empty page of the drive. */
   system: number;

@@ -5,7 +5,7 @@ const open = async (page: Page, link: string) => {
   await page.waitForSelector('html[data-complete]', { state: 'attached' });
 };
 const title = (page: Page) => page.locator('#caption :is(h1, h2)');
-const tag = (page: Page, name: string) => page.locator('#labels .tag:not(.gone)', { hasText: name });
+const tag = (page: Page, name: string) => page.locator('#labels .tag:not(.gone)', { hasText: new RegExp(`^${name}$`) });
 
 for (const half of [0, 1]) test(`every part opens, names itself and shows something, half ${half + 1}`, async ({ page }) => {
   const errors: string[] = [];
@@ -96,6 +96,20 @@ test('the Software Lens names what is kept in each part', async ({ page }) => {
   await expect(title(page)).toHaveText('Solid-state drive');
   await page.getByRole('button', { name: 'Software Lens' }).click();
   await expect(tag(page, 'Flash chip')).toBeVisible();
+});
+
+test('the part that was asked for has its name in the picture', async ({ page }) => {
+  for (const [id, name] of [['firmware', 'Firmware chip'], ['inductor', 'Inductor'], ['socket', 'Processor socket']]) {
+    await open(page, `#part-${id}/a/night`);
+    await expect(page.locator('#labels .tag[aria-pressed="true"]')).toHaveText(name);
+  }
+});
+
+test('buttons that stand together keep some space between them', async ({ page }) => {
+  await open(page, '#part-keyboard/a/night');
+  await page.getByRole('button', { name: 'Expert' }).click();
+  const [every, sources] = [await page.locator('#caption').getByRole('button', { name: 'Every part' }).boundingBox(), await page.getByRole('button', { name: 'Sources for this part' }).boundingBox()];
+  expect(sources!.x > every!.x + every!.width + 10 || sources!.y >= every!.y + every!.height).toBe(true);
 });
 
 test('the search goes to parts and to places in the story', async ({ page }) => {

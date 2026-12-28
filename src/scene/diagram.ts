@@ -7,7 +7,7 @@ import type { Exhibit } from './exhibit';
 import type { Journey } from '../model/app';
 import type { Site } from './more';
 
-export type Pen = (c: CanvasRenderingContext2D) => void;
+type Pen = (c: CanvasRenderingContext2D) => void;
 type Plan = {
   id: string;
   /** How much of the world to show. */

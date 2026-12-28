@@ -13,7 +13,7 @@ import type { Site } from './more';
 const CELL = 0.543, NX = 11, NY = 5, NZ = 11, BALL = 0.058;
 /** Half the size of the block, and how deep it goes. */
 const X = (NX * CELL) / 2, Z = (NZ * CELL) / 2, DEEP = NY * CELL, CUT = 2.4;
-const COUNT = 90, HOME = 16;
+const COUNT = 90, HOME = 8;
 
 export type Atoms = Exhibit & { volts: number };
 
@@ -111,10 +111,11 @@ export function buildAtoms({ anchor, clock }: Site): Atoms {
         // Called, they are drawn up against the surface and carried along it. Otherwise they stay by the source.
         e.x = clamp(e.x + e.vx * step, -X * 0.95, X * 0.95);
         e.y = clamp(e.y + (e.vy + (called ? (-0.16 - e.y) * 5 * level : 0)) * step, -DEEP * 0.75, -0.06);
-        e.z += (e.vz * 0.8 + (called ? 2.4 * on : e.z > -Z + 0.8 ? -3 : 0)) * step;
+        e.z += (e.vz * 0.8 + (called ? 2.4 * on : home && e.z < -Z + 0.8 ? 0 : -3)) * step;
         if (e.z > Z) e.z = -Z;
         if (e.z < -Z) e.z = -Z + 0.02;
-        spots.set([e.x, e.y, e.z], i * 3);
+        // Those that have gone back into the source are out of sight.
+        spots.set([e.x, called || home || e.z > -Z + 0.03 ? e.y : -1e3, e.z], i * 3);
       });
       shape.attributes.position.needsUpdate = true;
     },
@@ -122,7 +123,7 @@ export function buildAtoms({ anchor, clock }: Site): Atoms {
       const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
       return t < 0.4 ? [] : [
         { id: 'gate', text: 'The gate', at: v(X - CUT - 0.3, 1.7, Z - CUT), part: [] }, { id: 'insulator', text: 'Insulator', at: v(X - CUT, 0.6, 0), part: [] },
-        { id: 'silicon', text: 'Silicon atoms', at: v(X, -DEEP * 0.72, Z * 0.35), part: [] }, { id: 'electrons', text: self.volts > 0.35 ? 'A path of electrons' : 'Electrons', at: v(X * 0.3, -0.12, self.volts > 0.35 ? Z * 0.7 : -Z + 0.3), part: [] },
+        { id: 'silicon', text: 'Silicon atoms', at: v(X, -DEEP * 0.45, -Z * 0.2), part: [] }, { id: 'electrons', text: self.volts > 0.35 ? 'A path of electrons' : 'Electrons', at: v(X * 0.3, -0.12, self.volts > 0.35 ? Z * 0.7 : -Z + 0.3), part: [] },
       ];
     },
   };

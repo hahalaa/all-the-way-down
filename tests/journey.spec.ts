@@ -45,7 +45,7 @@ test('a flight arrives, and every part of the computer explains itself', async (
   await page.locator('.go').click();
   const tag = page.locator('#labels button', { hasText: 'Graphics card' });
   await tag.click();
-  await expect(page.locator('#part')).toContainText('pixel');
+  await expect(page.locator('#part')).toContainText('the colour of every dot on the screen');
 });
 
 test('the visitor can work the transistor', async ({ page }) => {

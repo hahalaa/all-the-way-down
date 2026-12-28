@@ -4,7 +4,7 @@
  */
 import { KEYS } from './model/system';
 
-export type Heard = {
+type Heard = {
   /** How wide the view is. */
   metres: number;
   /** 0 at night, 1 in the afternoon. */
@@ -22,7 +22,7 @@ export type Heard = {
 
 /** Every key has a note of its own, a semitone from the next. The letters come first, from a. */
 export const pitch = (letter: string): number => 146.8 * 2 ** ([...KEYS.keys()].indexOf(letter) / 12);
-/** The other notes keep to a scale of five tones, in one octave above the middle of the piano, so that they fit any letter. */
+/** The other notes keep to a scale of five tones, in the two octaves around the middle of the piano, so that they fit any letter. */
 export function tone(letter: string, step: number): number {
   if (!step) return pitch(letter);
   const root = 220 * 2 ** ((Math.log2(pitch(letter) / 220) % 1 + 1) % 1), scale = [0, 2, 4, 7, 9];

@@ -44,10 +44,10 @@ export function buildCode({ inside, clock }: Site): Exhibit {
     step.group.position.set(landscape ? 0.52 : 0, landscape ? top - 0.02 - chosen * 0.05 - sh / 2 : top - h - 0.05 - sh / 2, 0.02);
 
     // The bits, in groups. A phone breaks them over three rows.
-    const fields = changes ? ADD : COMPARE, rows = landscape ? [fields.length] : changes ? [1, 3, 1] : [2, 2, 2], GAP = 0.045, ROW = 0.2;
+    const fields = changes ? ADD : COMPARE, rows = landscape ? [fields.length] : changes ? [1, 3, 1] : [2, 2, 2], GAP = 0.045, ROW = 0.175;
     spots = [];
     says = [];
-    let field = 0, y = landscape ? -0.36 : (step.group.position.y - sh / 2 - 0.09);
+    let field = 0, y = landscape ? -0.36 : (step.group.position.y - sh / 2 - 0.085);
     for (const count of rows) {
       const list = fields.slice(field, field + count), width = list.reduce((sum, [n]) => sum + n * T + GAP, -GAP);
       let x = -width / 2;

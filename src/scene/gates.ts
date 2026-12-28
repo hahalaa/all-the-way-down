@@ -52,7 +52,7 @@ const DELAY = 0.34;
 const TARGET: P = [AT.n1[0] - 0.27, AT.n1[1] - 0.2];
 
 /** `set` is the visitor changing a bit. From then on the scene no longer plays by itself. */
-export type Gates = Exhibit & { set(c: Partial<Wires>): void; readonly wires: Wires };
+export type Gates = Exhibit & { set(c: Partial<Wires>): void; readonly wires: Wires; /** Whether every gate has answered. */ readonly settled: boolean };
 
 export function buildGates({ anchor }: Site): Gates {
   const scene = smallWorld({
@@ -158,6 +158,10 @@ export function buildGates({ anchor }: Site): Gates {
     get wires() {
       return own ?? wires;
     },
+    get settled() {
+      const now = own ?? wires;
+      return JSON.stringify(tick(now)) === JSON.stringify(now);
+    },
     set(c) {
       own = { ...(own ?? wires), ...c };
       since = 0;
@@ -195,11 +199,14 @@ export function buildGates({ anchor }: Site): Gates {
     labels(t) {
       const spot = (x: number, y: number, z = 0.15) => g.localToWorld(new THREE.Vector3(x, y, z)), round = (x0: number, y0: number, x1: number, y1: number) => [corners(new THREE.Box3(new THREE.Vector3(x0, y0, 0), new THREE.Vector3(x1, y1, 0.2)), g)];
       return t < 0.4 ? [] : [
-        { id: 'logic-gate', text: 'One gate', at: spot(AT.n1[0], AT.n1[1] + 0.4), part: round(AT.n1[0] - IN, AT.n1[1] - H / 2, AT.n1[0] + OUT, AT.n1[1] + H / 2) },
-        { id: 'adder', text: 'Nine gates that add', at: spot(7.4, 0.5), part: round(1.5, -1.5, 9.7, 6.1) },
-        { id: 'bit-loop', text: 'Four gates that remember', at: spot(6.4, -4.4), part: round(2.7, -5.9, 7.7, -2.9) },
+        { id: 'logic-gate', text: 'One gate', at: spot(AT.n1[0], AT.n1[1] + H / 2), part: round(AT.n1[0] - IN, AT.n1[1] - H / 2, AT.n1[0] + OUT, AT.n1[1] + H / 2) },
+        { id: 'adder', text: 'Nine gates that add', at: spot(8.35, 3.7), part: round(1.5, -1.5, 9.7, 6.1) },
+        { id: 'bit-loop', text: 'Four gates that remember', at: spot(7.6, -4.9), part: round(2.7, -5.9, 7.7, -2.9) },
       ];
     },
-    uncovered: () => TILES.map((k) => corners(new THREE.Box3(new THREE.Vector3(ENDS[k][0] - 0.5, ENDS[k][1] - 1, 0), new THREE.Vector3(ENDS[k][0] + 0.5, ENDS[k][1] + 0.6, 0.2)), g)),
+    uncovered: () => [
+      ...TILES.map((k) => [ENDS[k][0] - 0.5, ENDS[k][1] - 1, ENDS[k][0] + 0.5, ENDS[k][1] + 0.6]),
+      ...GATES.map((k) => [AT[k][0] - IN, AT[k][1] - H / 2, AT[k][0] + OUT, AT[k][1] + H / 2 - 0.05]),
+    ].map(([x0, y0, x1, y1]) => corners(new THREE.Box3(new THREE.Vector3(x0, y0, 0), new THREE.Vector3(x1, y1, 0.2)), g)),
   };
 }

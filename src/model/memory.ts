@@ -4,6 +4,8 @@
  */
 
 export const PAGE = 4096;
+/** How addresses are written. */
+export const hex = (v: number): string => `0x${v.toString(16).toUpperCase()}`;
 
 /** Two 16 GB sticks. Pages are only created when something touches them. */
 export class PhysicalMemory {

@@ -185,7 +185,7 @@ export class NotesApp {
   }
 }
 
-/** Everything the scenes need to know about one key press. All of it is read from the model as it runs. */
+/** Everything the scenes, the words and the tests need to know about one key press. All of it is read from the model as it runs. */
 export type Journey = {
   key: number;
   letter: string;
@@ -200,8 +200,9 @@ export type Journey = {
   instruction: Word;
   before: number;
   after: number;
+  /** The lines of the app's code that ran, in order. */
   lines: number[];
-  blocks: { before: Block[]; during: Block[]; after: Block[] };
+  blocks: { during: Block[]; after: Block[] };
   oldNote: number;
   newNote: number;
   passed: Block[];
@@ -211,6 +212,8 @@ export type Journey = {
   walk: Walk;
   pa: number;
   home: Home;
+  /** The page of real memory behind the start of each region. */
+  pages: number[];
   text: string;
 };
 
@@ -219,7 +222,7 @@ export function takeJourney(pressed: string): Journey {
   const letter = driver(key);
   const app = new NotesApp();
   const oldNote = app.note.at;
-  const blocks = { before: app.heap.blocks(), during: [] as Block[], after: [] as Block[] };
+  const blocks = { during: [] as Block[], after: [] as Block[] };
   let passed: Block[] = [];
   const changes = /[a-z]/.test(letter);
   let sum: { w: Word; before: number; after: number } | undefined;
@@ -246,6 +249,6 @@ export function takeJourney(pressed: string): Journey {
     key, letter, capital: String.fromCharCode(sum.after), instruction: sum.w, before: sum.before, after: sum.after,
     changes, plus: changes ? -32 : -97, column: sum.before & 32 ? 5 : 6, lines, blocks, oldNote, newNote: n.at, passed,
     heapBytes: Uint8Array.from({ length: 512 }, (_, i) => app.space.read8(HEAP_AT + i)),
-    va, walk, pa, home: home(pa), text: app.drawn,
+    va, walk, pa, home: home(pa), pages: REGIONS.map((r) => Math.floor(app.space.translate(r.from).pa / PAGE)), text: app.drawn,
   };
 }

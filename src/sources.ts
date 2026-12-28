@@ -9,7 +9,7 @@ export const PAGES: Page[] = [...STOPS];
 
 const ABOUT = [
   'Working models: the notes app, its instructions, registers and memory, the heap, the stack, the page table, the choice of memory chip, the scheduler, the cache, the saving of a file, and the gates built from transistors. They respond to what you do.',
-  'The processor model runs RV64I, the open base instruction set of RISC-V, and passes its official tests. Your own device most likely uses a different set.',
+  'The processor model runs RV64I, the open base instruction set of RISC-V, and passes its official tests.',
   'Everything else is illustration, drawn from the sources below. Every shape is made by code, and no real product is copied.',
 ];
 

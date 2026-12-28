@@ -56,8 +56,9 @@ describe('every view of memory agrees', () => {
       const pa = walk(app.mem, app.space.root, j.va), hex = (n: number) => `0x${n.toString(16).toUpperCase()}`;
       const frames = REGIONS.map((r) => walk(app.mem, app.space.root, r.from) / PAGE);
 
+      expect(j.pages).toEqual(frames);
       const lens = buildLens(new THREE.Group(), { value: 0 });
-      lens.prepare(j, frames);
+      lens.prepare(j);
       for (const landscape of [true, false]) {
         drawn = [];
         lens.pose({ out: 1, lift: 0, quiet: 0 }, 6, landscape);

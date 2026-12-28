@@ -2,10 +2,12 @@
 import * as THREE from 'three';
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+/** A different value for each pixel, spread evenly. */
+const NOISE = 'float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }';
 const DEPTH = `
 uniform sampler2D tDepth; uniform float uNear, uFar;
 float depthAt(vec2 uv){ float z = texture2D(tDepth, uv).x; return uNear * uFar / (uFar - z * (uFar - uNear)); }
-float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }`;
+${NOISE}`;
 
 const pass = (frag: string, uniforms: Record<string, unknown>) =>
   new THREE.ShaderMaterial({
@@ -66,7 +68,7 @@ export class Post {
 
   readonly blurPass = pass(`
     uniform sampler2D tHdr; uniform float uAspect;
-    float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
+    ${NOISE}
     void main(){
       vec4 mid = texture2D(tHdr, vUv);
       float c = mid.a; vec4 sum = vec4(mid.rgb, 1.);
@@ -97,7 +99,7 @@ export class Post {
 
   readonly finalPass = pass(`
     uniform sampler2D tHdr, tBlur, tBloom; uniform float uBlur, uBloom, uExposure, uDay, uTime; uniform vec2 uCentre; uniform vec3 uHaze;
-    float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
+    ${NOISE}
     // The ACES film response, as fitted by Stephen Hill (MIT licence).
     vec3 film(vec3 c){
       c = mat3(.59719,.07600,.02840, .35458,.90834,.13383, .04823,.01566,.83777) * c;

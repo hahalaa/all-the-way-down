@@ -14,8 +14,8 @@
       var t = (/\/(night|afternoon|spring)\b/.exec(location.hash) || []).slice(1);
       try { t = t[0] || (/^(night|afternoon)$/.exec(localStorage.getItem('all-the-way-down:theme')) || [])[0]; } catch (e) { t = t[0]; }
       t = document.documentElement.dataset.theme = (t === 'spring' ? 'afternoon' : t) || (matchMedia('(prefers-color-scheme: light)').matches ? 'afternoon' : 'night');
-      // Ask for the picture of the desk now, or it would wait for the script. The widths are where `shapeOf` in src/content/desk.ts changes its answer.
-      document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'image', href: '%BASE_URL%desk/' + (innerWidth > (innerWidth > innerHeight ? 1100 : 646) ? 'wide' : 'tall') + '-' + t + '.webp' }));
+      // Ask for the picture of the desk now, or it would wait for the script. This has to agree with `shapeOf` in src/content/desk.ts and the room the words take; a test compares the two.
+      document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'image', href: '%BASE_URL%desk/' + (innerWidth > (innerWidth <= innerHeight ? 646 : innerHeight <= 560 ? 1014 : 530 + Math.max(620, 0.68 * innerHeight)) ? 'wide' : 'tall') + '-' + t + '.webp' }));
     })();
   </script>
 </head>

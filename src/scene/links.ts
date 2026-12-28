@@ -24,7 +24,6 @@ export function buildLinks({ inside, clock }: Site): Links {
         threads[i].route([a, a.clone().lerp(over, 0.6).setZ(over.z * 0.85 + a.z * 0.15), over, b.clone().lerp(over, 0.6).setZ(over.z * 0.85 + b.z * 0.15), b], 4 / width, width * 0.0022);
       });
     },
-    busy: () => false,
     pose(_show, _t, _wide, dt) {
       g.visible = true;
       since += Math.abs(dt);

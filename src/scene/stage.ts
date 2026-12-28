@@ -144,6 +144,8 @@ export class Stage {
   private w = 1;
   private h = 1;
   scaleOf = 1;
+  /** How far the eye has adjusted to a dim corner, from 0 to 1. */
+  adjusted = 0;
   /** Set when nothing that casts a shadow is moving, so the shadows can be kept. */
   still = false;
   private lightAt = -1;
@@ -641,7 +643,7 @@ export class Stage {
     this.scaleOf = (this.pose.dist * this.nudge() * 2 * HALF_VIEW) / this.h;
     u.uDay.value = theme.t;
     u.uTime.value = time;
-    u.uExposure.value = mix(1.95, 0.84, theme.t);
+    u.uExposure.value = mix(1.95, 0.84, theme.t) * mix(1, 1.6, this.adjusted);
     u.uBloom.value = mix(0.085, 0.045, theme.t);
     u.uHaze.value.setRGB(mix(0.0012, mix(0.012, 0.008, theme.spring), theme.t), mix(0.0018, 0.008, theme.t), mix(0.0035, mix(0.003, 0.006, theme.spring), theme.t));
     this.post.finish(r.cam, r.focus, {

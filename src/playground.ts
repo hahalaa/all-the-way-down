@@ -2,12 +2,12 @@
 import { and, INTRO, PAGE, tell } from './content/playground';
 import type { Room, Shell } from './rooms';
 import type { Play } from './scene/play';
+import { hex } from './model/memory';
 import { FUNCTIONS, pack, Playground, SHOWS, unpack, type Step } from './model/playground';
 import { PAGES, showSources } from './sources';
 import { button, calm, el, reading, say } from './ui';
 
 PAGES.push(PAGE);
-const hex = (v: number) => `0x${v.toString(16).toUpperCase()}`;
 
 export function playground(shell: Shell): Room {
   let steps = unpack(shell.own), at = steps.length, play = new Playground(steps), timer = 0;

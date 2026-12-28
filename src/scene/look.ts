@@ -1,4 +1,4 @@
-/** The two worlds. Every colour and surface in 3D is defined here as a night value and an afternoon value. */
+/** The two worlds. Every colour and surface in 3D is a pair, a night value and an afternoon value. The shared ones are here; a scene keeps those that only it uses. */
 import * as THREE from 'three';
 
 type Side = { c: string; r?: number; m?: number; e?: string; ei?: number; o?: number };

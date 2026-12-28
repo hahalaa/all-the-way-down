@@ -144,17 +144,14 @@ function floorplan(): THREE.Texture {
   });
 }
 
-export type Processor = ReturnType<typeof buildProcessor>;
-
 /** `z` is out of the board. The group sits on the socket. */
 export function buildProcessor(parent: THREE.Object3D, at: V3) {
   const g = put(parent, new THREE.Group(), [at[0], at[1], 0.03]);
   box(g, mats.substrate, [0, 0, 0.006], [0.4, 0.4, 0.012], 0.002);
-  const rand = seeded(3);
   const bits: Spot[] = [];
-  for (let i = 0; i < 70; i++) {
-    const a = i % 2 ? 1 : -1, v = (Math.floor(i / 2) / 34 - 0.5) * 0.3;
-    bits.push({ at: i < 36 ? [a * 0.128, v, 0.014] : [v * 0.9, a * 0.128, 0.014], size: rand() > 0.5 ? [0.008, 0.004, 0.004] : [0.004, 0.008, 0.004] });
+  // A row of capacitors along each side of the chip.
+  for (let i = -8; i <= 8; i++) for (const s of [-1, 1]) {
+    bits.push({ at: [s * 0.128, i * 0.0125, 0.014], size: [0.004, 0.008, 0.004] }, { at: [i * 0.0125, s * 0.128, 0.014], size: [0.008, 0.004, 0.004] });
   }
   copies(g, unitBox, mats.ceramicPart, bits);
   const bumps: Spot[] = [];
@@ -213,7 +210,7 @@ export function buildProcessor(parent: THREE.Object3D, at: V3) {
   // The visitor's letter as eight tiles, floating above the arithmetic unit, and the instruction beside it.
   const T = 0.0033;
   const tiles = new Tiles(face, 9, T, T * 1.18);
-  let card: Card | undefined, wide: boolean | undefined;
+  let card: Card | undefined, wide: boolean | undefined, stand = 1;
   let journey: Journey | undefined;
 
   const drawCard = (j: Journey, landscape: boolean) => {
@@ -255,8 +252,8 @@ export function buildProcessor(parent: THREE.Object3D, at: V3) {
       journey = j;
       wide = undefined;
     },
-    /** `lid`, `turn` and `rise` run from 0 to 1. `t` is seconds since arriving at this stop. */
-    pose(c: { lid: number; turn: number; rise: number }, t: number, landscape: boolean, close: number) {
+    /** `lid`, `turn` and `rise` run from 0 to 1. `t` is seconds since arriving at this stop. `told` is whether the story is here, or only a part is on show. */
+    pose(c: { lid: number; turn: number; rise: number }, t: number, landscape: boolean, close: number, told = true) {
       const l = c.lid;
       lid.position.set(-0.36 * ramp(l, 0.25, 1), 0.02 * l, 0.26 * ramp(l, 0, 0.7));
       lid.rotation.set(0.2 * l, -0.5 * ramp(l, 0.3, 1), 0.12 * l);
@@ -280,8 +277,9 @@ export function buildProcessor(parent: THREE.Object3D, at: V3) {
       tiles.mesh.visible = show > 0;
       if (journey && wide !== landscape) drawCard(journey, landscape);
       if (card) {
-        card.group.visible = show > 0.01;
-        card.group.scale.setScalar(Math.max(0.001, show));
+        stand += ((told ? 1 : 0) - stand) * 0.12;
+        card.group.visible = show * stand > 0.01;
+        card.group.scale.setScalar(Math.max(0.001, show * stand));
         // The card stands up from the chip like a museum label.
         if (landscape) card.group.position.set(CORE.x + CORE.w / 2 + 0.0225, CORE.y - 0.003, 0.0125);
         else card.group.position.set(CORE.x, CORE.y - CORE.h / 2 - 0.018, 0.0085);

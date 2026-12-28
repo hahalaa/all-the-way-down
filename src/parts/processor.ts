@@ -16,7 +16,7 @@ export default {
     missing: 'The computer would not start. Even showing you what is wrong takes a processor.',
     works: {
       simple: 'It reads an instruction, does what it says, and moves on to the next one, billions of times a second.',
-      curious: 'Each core repeats the same loop: fetch an instruction, work out what it means, read the numbers it needs, do the sum, and store the answer. Each step is small. The speed comes from doing billions of them a second and from doing something else while an answer from memory is on its way.',
+      curious: 'Each core goes through the same few steps for every instruction, from fetching it to storing the answer. Each step is small. The speed comes from doing billions of them a second and from doing something else while an answer from memory is on its way.',
       expert: 'Real cores decode several instructions at once, run them as soon as their inputs are ready, and put the results back in order. They guess which way each branch will go and start early. The core on this site is simpler: it runs RV64I, one instruction at a time, and passes the official tests of that instruction set.',
     },
   },

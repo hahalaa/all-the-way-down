@@ -6,7 +6,7 @@ export const FOV = 32, HALF_VIEW = Math.tan((FOV * Math.PI) / 360);
 
 /** The part of the window that no text covers, as fractions. */
 export type Free = { x: number; y: number; w: number; h: number };
-export type Shape = 'wide' | 'tall';
+type Shape = 'wide' | 'tall';
 export const shapeOf = (w: number, h: number, free: Free): Shape => (w * free.w > 620 && w * free.w > h * free.h * 0.8 ? 'wide' : 'tall');
 
 /** How much of the desk must fit in the free part of the window, in the scene's units of 10 cm. */

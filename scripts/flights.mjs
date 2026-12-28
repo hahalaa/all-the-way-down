@@ -32,15 +32,15 @@ await Promise.all([[1440, 900, 'night'], [1440, 900, 'afternoon'], [390, 844, 'n
     Object.assign(window.director.stage.quality, { pixels: 0.4, fine: false });
   });
   for (const [from, to] of flights) {
-    const pops = await page.evaluate(async ([from, to]) => {
+    // By night a scene plays to its end before it is left. In the afternoon it is left halfway.
+    const pops = await page.evaluate(async ([from, to, played]) => {
       const { director, travel } = window, view = document.getElementById('view'), small = document.createElement('canvas');
       small.width = 144;
       small.height = view.height > view.width ? 270 : 90;
       const c = small.getContext('2d', { willReadFrequently: true });
       travel(from, { cut: true });
-      // Let the scene play to its end before leaving it.
-      director.clock.value += 13;
-      director.time += 13;
+      director.clock.value += played;
+      director.time += played;
       for (let i = 0; i < 20; i++) director.frame(1 / 60);
       // How much each tile of the picture, 9 by 9 dots, changed since the frame before.
       const wide = small.width / 9, change = [];
@@ -75,7 +75,7 @@ await Promise.all([[1440, 900, 'night'], [1440, 900, 'afternoon'], [390, 844, 'n
         });
         return count ? [`frame ${i - 3}: ${count} tiles, up to ${most.toFixed(0)}, others up to ${others.toFixed(0)}`] : [];
       });
-    }, [from, to]);
+    }, [from, to, theme === 'night' ? 13 : 5]);
     found += pops.length;
     if (pops.length) console.log(width, theme, `${from} to ${to}:`, pops.join('; '));
   }

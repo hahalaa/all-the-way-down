@@ -9,7 +9,7 @@ export default {
   also: 'mainboard mobo circuit board logic board',
   talks: ['processor', 'memory-stick', 'graphics-card', 'ssd', 'chipset'],
   holds: 'Nothing of its own',
-  software: 'Your programs do not run on the board itself. When the computer starts, the firmware lists what is plugged in, and the operating system loads a driver for each part.',
+  software: 'It is how your programs reach every other part. When the computer starts, the firmware, a small program kept in a chip on the board, lists what is plugged in. Then the operating system loads a driver for each part.',
   watch: 'system',
   more: {
     looks: 'A flat green or black board about the size of a dinner tray, standing upright in the case. Thin copper lines run between hundreds of small parts, and the big parts plug into sockets and slots.',

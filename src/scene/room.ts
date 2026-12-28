@@ -177,7 +177,8 @@ function screenMaterial(tex: THREE.Texture): THREE.ShaderMaterial {
           float soft = clamp(3. / zoom, .012, .2);
           float lamp = smoothstep(.36 + soft, .36 - soft, q.x) * smoothstep(.43 + soft * .4, .43 - soft * .4, q.y);
           vec3 only = vec3(i == 0., i == 1., i == 2.);
-          c = mix(c, one * only * lamp * 1.55 + vec3(.0035, .004, .005), close);
+          // Some of the backlight always leaks through, so a lamp that is off can still be seen.
+          c = mix(c, (one * 1.55 + .035) * only * lamp + vec3(.0035, .004, .005), close);
         }
         gl_FragColor = vec4(c * uPower, 1.);
       }`,
@@ -293,7 +294,7 @@ function keyboard(parent: THREE.Object3D) {
   const ink = (base: [string, string], text: [string, string]) => printed(print, { base, r: text, g: text, b: text }, { rough: 0.68, lit: [0.12, 0], polygonOffset: true, polygonOffsetFactor: -1 });
   const pale = ink(['#222932', '#efe2c6'], ['#a9b8c9', '#4a3324']), tinted = ink(['#161b21', '#8d9b75'], ['#a9b8c9', '#f6ead0']);
   const top = (s: { x: number; z: number; w: number }) => {
-    const q = new THREE.PlaneGeometry(s.w - 0.075, KEY * 0.66);
+    const q = new THREE.PlaneGeometry(s.w - 0.098, KEY * 0.56);
     const uv = q.attributes.uv, p = q.attributes.position;
     for (let i = 0; i < 4; i++) uv.setXY(i, 0.5 + (s.x + p.getX(i)) / W, 0.5 - (s.z - p.getY(i)) / H);
     return q;
@@ -439,8 +440,6 @@ function plant(parent: THREE.Object3D): void {
   copies(g, leaf, mats.leaf, leaves);
 }
 
-export type Room = ReturnType<typeof buildRoom>;
-
 export async function buildRoom(scene: THREE.Scene, clock: { value: number }) {
   const g = put(scene, new THREE.Group());
   const grain = woodGrain(3);
@@ -456,6 +455,9 @@ export async function buildRoom(scene: THREE.Scene, clock: { value: number }) {
   box(g, mats.wall, [0, win.y1 + 20, wallZ], [160, 40, 0.3]);
   box(g, mats.wall, [(win.x1 + 80) / 2, 4, wallZ], [80 - win.x1, 8, 0.3]);
   box(g, mats.wall, [(win.x0 - 80) / 2, 4, wallZ], [80 + win.x0, 8, 0.3]);
+  // The rest of the room, for those who look past the back of the computer.
+  box(g, mats.wall, [0, 0, 45], [80, 80, 0.3]).castShadow = false;
+  for (const x of [-40, 40]) box(g, mats.wall, [x, 0, 20], [0.3, 80, 50]).castShadow = false;
   const mid = (win.x0 + win.x1) / 2, tall = win.y1 - win.y0;
   const frame = put(g, new THREE.Group());
   for (const x of [win.x0, win.x0 + 3, win.x1 - 3, win.x1]) box(frame, mats.frame, [x, win.y0 + tall / 2, wallZ + 0.1], [0.2, tall, 0.34], 0.03);
@@ -551,6 +553,6 @@ export async function buildRoom(scene: THREE.Scene, clock: { value: number }) {
   await breathe();
   const screen = monitor(g);
   await breathe();
-  return { group: g, monitor: screen, keyboard: keyboard(g) };
+  return { monitor: screen, keyboard: keyboard(g) };
 }
 

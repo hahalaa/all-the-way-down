@@ -181,6 +181,26 @@ test('the slider works the field over the atoms', async ({ page }) => {
   await expect(page.locator('#reading')).toHaveText('0.70 V, on');
 });
 
+test('going from the transistor to its atoms, nothing changes in one step', async ({ page }) => {
+  await open(page, '#transistor/a/night');
+  await page.locator('#volts').fill('0');
+  await expect(page.locator('#reading')).toHaveText('0.00 V, off');
+  const volts = page.evaluate(() => new Promise<number[]>((done) => {
+    const seen: number[] = [], end = performance.now() + 2500;
+    const look = () => {
+      seen.push(parseFloat(document.getElementById('reading')?.textContent ?? '0'));
+      if (performance.now() < end) requestAnimationFrame(look);
+      else done(seen);
+    };
+    look();
+  }));
+  await page.getByRole('button', { name: /^Next/ }).click();
+  const seen = await volts;
+  expect(seen.at(-1)).toBeGreaterThan(0.6);
+  // Even at five pictures a second it takes several of them.
+  expect(Math.max(...seen.slice(1).map((v, i) => Math.abs(v - seen[i])))).toBeLessThan(0.5);
+});
+
 test('a link to a part of a scene that arrives late waits for it', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -230,4 +250,16 @@ test('autumn turns to spring, in the link and on the next visit', async ({ page 
   await open(page, '?more#system/a/afternoon');
   await page.locator('#menu summary').click();
   await expect(page.getByRole('button', { name: 'Make it spring' })).toBeVisible();
+});
+
+test('the picture that is asked for first is the one that gets used', async ({ page }) => {
+  // On both sides of every width at which the page changes its mind.
+  for (const [width, height] of [[390, 844], [640, 900], [655, 900], [1005, 540], [1025, 540], [1120, 800], [1160, 800], [1200, 1000], [1225, 1000], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('about:blank');
+    await page.goto('./', { waitUntil: 'commit' });
+    const used = page.locator('#still img');
+    await used.waitFor({ state: 'attached' });
+    expect(await page.locator('link[rel=preload][as=image]').getAttribute('href'), `${width} x ${height}`).toBe(await used.getAttribute('src'));
+  }
 });

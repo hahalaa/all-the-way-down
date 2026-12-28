@@ -65,9 +65,9 @@ const THINGS: [string, string][] = [
 const nameOf = (made: number) => THINGS[made % THINGS.length][0] + (made < THINGS.length ? '' : Math.floor(made / THINGS.length) + 1);
 
 /** One of a function's variables, read back from the stack. `made` counts the objects, so it tells two of the same name apart. */
-export type Variable = { name: string; made: number; points: number; state: 'live' | 'freed' };
-export type Frame = { name: string; at: number; back: string; slots: (Variable | undefined)[] };
-export type Piece = Block & { name: string; made: number; lost: boolean };
+type Variable = { name: string; made: number; points: number; state: 'live' | 'freed' };
+type Frame = { name: string; at: number; back: string; slots: (Variable | undefined)[] };
+type Piece = Block & { name: string; made: number; lost: boolean };
 export type State = {
   frames: Frame[]; blocks: Piece[]; bytes: Uint8Array;
   /** How the last step went. `reused` names the object that now owns the bytes a stale pointer leads to. */

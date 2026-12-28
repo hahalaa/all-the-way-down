@@ -8,7 +8,7 @@ import './style.css';
 import type { Free } from './content/desk';
 import { nameOf, PARTS, STOPS, type Stop } from './content/stops';
 import { takeJourney } from './model/app';
-import { conduction, SUPPLY, type Wires } from './model/logic';
+import { conduction, SUPPLY } from './model/logic';
 import { KEYS } from './model/system';
 import { placeNames } from './names';
 import type { Room } from './rooms';
@@ -119,10 +119,11 @@ function gateSwitches(): HTMLElement {
   }), el('p', { className: 'hint', id: 'sum', ariaLive: 'polite' }));
 }
 function readBits(): void {
-  const out = document.getElementById('sum'), w: Wires | undefined = director?.exhibit<Gates>('gates')?.wires;
-  if (!out || !w) return;
+  const out = document.getElementById('sum'), g = director?.exhibit<Gates>('gates');
+  if (!out || !g) return;
+  const w = g.wires;
   for (const k of bits) document.querySelector(`[data-bit="${k}"]`)!.setAttribute('aria-pressed', String(!!w[k]));
-  const text = `${w.a} + ${w.b} + ${w.carry}: sum ${w.sum}, carry ${w.next}. The loop keeps ${w.bit}.`;
+  const text = !g.settled ? 'The bits are still on their way through the gates.' : `${w.a} + ${w.b} + ${w.carry}: sum ${w.sum}, carry ${w.next}. The loop keeps ${w.bit}.`;
   if (out.textContent !== text) out.textContent = text;
 }
 
@@ -228,7 +229,7 @@ function showTime(d: Director): void {
 function begin(letter: string): void {
   here.letter = letter;
   journey = takeJourney(letter);
-  director?.setLetter(letter);
+  director?.setJourney(journey);
   // Before the words change size, so the picture starts from where it is.
   still?.approach(letter);
   travel(STOPS[1].id);
@@ -379,7 +380,7 @@ addEventListener('hashchange', () => {
   readLink();
   if (here.letter !== was.letter) {
     journey = takeJourney(here.letter);
-    director?.setLetter(here.letter);
+    director?.setJourney(journey);
   }
   const light = lightInLink();
   // Going back through the journey keeps the light as it is now; a link that was typed or pasted sets it.
@@ -524,7 +525,7 @@ async function start(): Promise<void> {
     await next.prepare();
     // The visitor may have chosen a letter, a place or the other light in the meantime.
     director = next;
-    director.setLetter(here.letter);
+    director.setJourney(journey);
     look.setThemeMix(here.theme === 'night' ? 0 : 1);
     fit();
     director.go(here.place === 'return' ? 'return' : 'desk', { cut: true });
@@ -533,7 +534,7 @@ async function start(): Promise<void> {
     await director.stage.settle();
     still.handOver(director);
     // A handle for the screenshot scripts; left out of the built site.
-    if (import.meta.env.DEV) Object.assign(window, { director, travel, begin, here, showTheme, look });
+    if (import.meta.env.DEV) Object.assign(window, { director, travel, begin, here, showTheme });
     run(look);
   } catch (e) {
     console.error(e);

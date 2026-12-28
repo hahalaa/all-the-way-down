@@ -11,6 +11,7 @@ import { dieMaterial, ringPlane } from './processor';
 import { System, type Program } from '../model/system';
 import { kindOf } from '../content/stops';
 import { CODE, REGIONS, type Journey } from '../model/app';
+import { hex } from '../model/memory';
 
 type Pen = CanvasRenderingContext2D;
 export const TEXT = '#0f0', ACCENT = '#f00', QUIET = '#00f';
@@ -248,8 +249,6 @@ export function buildHeap(parent: THREE.Object3D) {
 
 // ---------------------------------------------------------------- The Software Lens
 
-const hex = (v: number) => `0x${v.toString(16).toUpperCase()}`;
-
 /** A dynamic memory chip opened up: its lid slides away and the silicon underneath waits to be entered. */
 function openChip(stick: THREE.Group, chip: THREE.Mesh) {
   const w = 0.088, h = 0.098;
@@ -274,7 +273,7 @@ function openChip(stick: THREE.Group, chip: THREE.Mesh) {
     box(frame, rim, [s * 0.0545, 0, 0], [0.0022, 0.1212, 0.002]).castShadow = false;
     box(frame, rim, [0, s * 0.0595, 0], [0.1112, 0.0022, 0.002]).castShadow = false;
   }
-  return { group: g, face, frame, rim, target };
+  return { group: g, face, frame, rim };
 }
 
 export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
@@ -358,8 +357,8 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
         write(c, hex(frameNo), 1.32, y, 0.05, TEXT, MONO, 'right');
         write(c, 'code page', 0.04, y + 0.075, 0.044, QUIET);
         write(c, hex(REGIONS[0].from / 4096), 0.42, y + 0.075, 0.042, QUIET, MONO);
-        write(c, hex(frames[0]), 1.32, y + 0.075, 0.042, QUIET, MONO, 'right');
-        write(c, 'the letter', 0.04, y + 0.155, 0.05, TEXT);
+        write(c, hex(j!.pages[0]), 1.32, y + 0.075, 0.042, QUIET, MONO, 'right');
+        write(c, `the ${kindOf(j!.letter)}`, 0.04, y + 0.155, 0.05, TEXT);
         write(c, hex(j!.va), 0.42, y + 0.155, 0.05, ACCENT, MONO);
         write(c, hex(j!.pa), 1.32, y + 0.155, 0.05, ACCENT, MONO, 'right');
       });
@@ -405,14 +404,12 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
     const top = chip.clone().add(new THREE.Vector3(0, 0.055 * size, 0.012));
     thread.route([...lead, bend, top], 2.4);
   };
-  let frames: number[] = [];
   const sound = chime([1.4, 3], [2.5, 4], [3.6, 5], [4.8, 7], [5.9, 9]);
 
   return {
     group: g, open, stick: stick.group,
-    prepare(journey: Journey, pageFrames: number[]) {
+    prepare(journey: Journey) {
       j = journey;
-      frames = pageFrames;
       wide = undefined;
       const chip = stick.chips[j.home.chip];
       stick.chips.forEach((c) => (c.visible = c !== chip));

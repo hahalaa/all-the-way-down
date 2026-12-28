@@ -1,6 +1,6 @@
 /**
  * The map of the computer: one file for each part, named after it. A new file here is a new part, with its name in the picture,
- * its page, its place in the search and in the list. Nothing else has to change.
+ * its page, its place in the search and in the list. No other part has to change.
  */
 import type { V3 } from '../scene/kit';
 import type { ClaimId } from '../content/claims';

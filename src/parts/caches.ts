@@ -8,6 +8,6 @@ export default {
   also: 'l1 l2 l3 cache memory fast',
   talks: ['core', 'memory-controller'],
   holds: 'Copies of recent memory',
-  software: 'Copies of whatever the running programs touched last: their code, the top of their stacks, and your note.',
+  software: 'Copies of whatever the running programs touched last: their code, the values they are working on, and your note.',
   claims: ['cache'],
 } satisfies Part;

@@ -16,7 +16,7 @@ const I_OPS: Record<string, [number, number]> = {
   addi: [0x13, 0], slli: [0x13, 1], lbu: [0x03, 4], ld: [0x03, 3], jalr: [0x67, 0],
 };
 const S_OPS: Record<string, number> = { sb: 0, sd: 3 };
-const B_OPS: Record<string, number> = { beq: 0, bne: 1, blt: 4, bge: 5 };
+const B_OPS: Record<string, number> = { bne: 1, blt: 4 };
 
 function inRange(v: number, bits: number, what: string): number {
   if (!Number.isInteger(v) || v < -(2 ** (bits - 1)) || v >= 2 ** (bits - 1)) throw new Error(`${what} out of range: ${v}`);

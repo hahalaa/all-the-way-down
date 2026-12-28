@@ -6,7 +6,7 @@ export const PAGE: { title: string; claims: ClaimId[] } = { title: 'The stack an
 export const INTRO = {
   simple: ['A program keeps most of its notes in two places. The stack holds what each running function needs. The heap holds things that must last longer.'],
   curious: ['A program is made of small jobs called functions. Calling one puts a frame on the stack, with room for its own notes, and the frame goes when the job is done. Whatever must last longer goes on the heap, and stays until the program gives it back. Both lie in the memory sticks.'],
-  expert: ['Each button feeds one step to a RISC-V program on the model processor. Its stack is one page of 4,096 bytes that grows towards lower addresses. Its heap is 320 bytes, handed out first fit, with a 16-byte header before each block. Both are ordinary memory. Real stacks are usually megabytes, and small functions often do without a frame. Many real allocators keep separate lists for different sizes.'],
+  expert: ['Each button feeds one step to a RISC-V program on the model processor. Its stack is one page of 4,096 bytes that grows towards lower addresses. Its heap is 320 bytes, handed out first fit, with a 16-byte header before each block. Both are ordinary memory. Real stacks are usually megabytes, and small functions often do without a frame.'],
 };
 export const and = (names: string[]) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
 

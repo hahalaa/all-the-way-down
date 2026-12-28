@@ -161,8 +161,7 @@ export function partPage(shell: Shell, place: string): Room {
         ...(kids.length ? [el('h3', { textContent: id === 'desk' ? 'On it' : 'In it' }), names(shell, kids)] : []),
         ...(p.talks ? [el('h3', { textContent: 'Connected to' }), names(shell, p.talks)] : []),
         el('p', { className: 'hint tip', textContent: 'Scroll or pinch to go further in or back out. Choose anything to go to it.' }),
-        button('Every part', () => shell.travel('apart')),
-        ...(reading.depth === 'expert' && p.claims.length ? [button('Sources for this part', () => showSources({ title: p.name, claims: p.claims }))] : []),
+        el('div', { className: 'row' }, button('Every part', () => shell.travel('apart')), ...(reading.depth === 'expert' && p.claims.length ? [button('Sources for this part', () => showSources({ title: p.name, claims: p.claims }))] : [])),
       ];
     },
     drag(d, x, y) {

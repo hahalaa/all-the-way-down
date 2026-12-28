@@ -201,7 +201,7 @@ export function buildGraphics({ inside, card: whole, clock }: Site): Exhibit {
       const spot = (x: number, y: number, z: number) => root.localToWorld(new THREE.Vector3(x, y, z)), around = (x: number, y: number, w: number, h: number) => [corners(new THREE.Box3(new THREE.Vector3(x - w / 2, y - h / 2, 0), new THREE.Vector3(x + w / 2, y + h / 2, 0.04)), root)];
       return [
         { id: 'graphics-chip', text: 'Graphics chip', at: spot(DIE.w / 2, -DIE.h * 0.3, 0.03), part: around(0, 0, DIE.w, DIE.h) },
-        { id: 'core-group', text: '128 small cores', at: spot(-DIE.w / 2 + gw / 2, -gh, 0.034), part: around(-DIE.w / 2 + gw / 2, -gh, gw, gh) },
+        { id: 'core-group', text: 'A group of 128 small cores', at: spot(-DIE.w / 2 + gw / 2, -gh, 0.034), part: around(-DIE.w / 2 + gw / 2, -gh, gw, gh) },
         { id: 'video-memory', text: 'Video memory', at: spot(0.1, -0.34, 0.02), part: MEMORY.map(([x, y]) => around(x, y, 0.12, 0.14)[0]) },
       ];
     },

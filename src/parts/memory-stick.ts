@@ -8,7 +8,7 @@ export default {
   also: 'ram dimm dram ddr memory',
   talks: ['memory-controller'],
   holds: 'Running programs and their data',
-  software: 'The code, stacks and heaps of every running program, and the operating system’s own notes. Neighbouring bytes are dealt out over four chips, and longer stretches over both sticks.',
+  software: 'The code of every running program, its stack and heap, which are the two places it keeps its data, and the operating system’s own notes. Neighbouring bytes are dealt out over four of the eight chips, and longer stretches over both sticks.',
   watch: 'lens',
   more: {
     looks: 'A thin board about 13 cm long, standing on its edge in a slot. Eight black chips sit in a row, and gold contacts line the bottom.',

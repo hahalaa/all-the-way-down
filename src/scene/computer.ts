@@ -97,7 +97,8 @@ function boardPrint(): THREE.Texture {
     c.fillRect(0.5, 1.75, 0.28, 1.12);
     c.fillRect(0.7, 2.42, 0.62, 0.42);
     c.fillRect(1.96, 1.9, 0.44, 0.7);
-    // Plated holes and pads.
+    // Plated holes and pads. They cover the wires, whose edges would otherwise show through.
+    c.globalCompositeOperation = 'source-over';
     c.fillStyle = GREEN;
     for (let i = 0; i < 1500; i++) {
       const x = rand() * BOARD.w, y = rand() * BOARD.h;
@@ -110,6 +111,7 @@ function boardPrint(): THREE.Texture {
       c.arc(x, y, 0.047, 0, 7);
       c.fill();
     }
+    c.globalCompositeOperation = 'lighter';
     // White printed names, as on a real board. Drawn unflipped so they read correctly.
     c.setTransform(S, 0, 0, S, 0, 0);
     c.fillStyle = BLUE;
@@ -173,7 +175,9 @@ function smallParts(board: THREE.Object3D): void {
   const add = (x: number, y: number, kind: number, up: boolean) => {
     const [l, w, h] = kind ? [0.016, 0.008, 0.008] : [0.016, 0.008, 0.0045];
     (kind ? caps : resistors).push({ at: [x, y, h / 2], size: up ? [w, l * 0.62, h] : [l * 0.62, w, h] });
-    for (const s of [-1, 1]) ends.push({ at: [x + (up ? 0 : s * l * 0.4), y + (up ? s * l * 0.4 : 0), h / 2], size: up ? [w, l * 0.22, h * 1.04] : [l * 0.22, w, h * 1.04] });
+    for (const s of [-1, 1]) ends.push({ at: [x + (up ? 0 : s * l * 0.4), y + (up ? s * l * 0.4 : 0), h / 2], size: up ? [w, l * 0.22, h * 1.04] : [l * 0.22, w, h * 1.04] },
+      // The pad it is soldered to, a little larger than its foot.
+      { at: [x + (up ? 0 : s * l * 0.5), y + (up ? s * l * 0.5 : 0), 0.0003], size: up ? [w * 1.3, l * 0.4, 0.0006] : [l * 0.4, w * 1.3, 0.0006] });
   };
   // Neat rows near the parts they serve, then a scatter.
   const rows: [number, number, number, boolean, number][] = [
@@ -222,10 +226,13 @@ function slot(board: THREE.Object3D, x: number, y: number, len: number): void {
   const pins: Spot[] = [];
   for (let i = 0; i < len / 0.01 - 3; i++) for (const s of [-1, 1]) pins.push({ at: [x + 0.015 + i * 0.01, y + s * 0.0105, 0.109], size: [0.004, 0.004, 0.006] });
   copies(board, unitBox, mats.gold, pins);
+  // The bar that a notch in the card fits over, and on a long slot the latch that holds the card's far end.
+  box(board, mats.plastic, [x + 0.128, y, 0.1125], [0.019, 0.03, 0.004]);
+  if (len > 0.5) box(board, mats.shellDark, [x + len + 0.022, y, 0.075], [0.04, 0.05, 0.15], 0.008);
 }
 
 /** Fan with curved, twisted blades. Its axis is z. */
-export function fan(parent: THREE.Object3D, at: V3, size: number, turn: V3 = [0, 0, 0], thick = 0.25): THREE.Object3D {
+function fan(parent: THREE.Object3D, at: V3, size: number, turn: V3 = [0, 0, 0], thick = 0.25): THREE.Object3D {
   const g = put(parent, new THREE.Group(), at, turn);
   const r = size / 2;
   const shape = new THREE.Shape();

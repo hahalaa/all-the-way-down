@@ -1,7 +1,7 @@
 /** From one transistor up to an adder. Every level is built only from the one below it. */
 
 export const SUPPLY = 0.7;
-const THRESHOLD = 0.3;
+export const THRESHOLD = 0.3;
 
 /**
  * How strongly one transistor conducts, from 0 to 1, for a voltage on its gate.

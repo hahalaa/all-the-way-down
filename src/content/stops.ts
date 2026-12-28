@@ -1,5 +1,7 @@
 /** Every word of the journey, written once. The page, screen readers and the version without 3D all use this. */
 import { REGIONS, type Journey } from '../model/app';
+import { SUPPLY, THRESHOLD } from '../model/logic';
+import { hex } from '../model/memory';
 import chipset from '../parts/chipset';
 import fans from '../parts/fans';
 import graphics from '../parts/graphics-card';
@@ -9,7 +11,7 @@ import processor from '../parts/processor';
 import drive from '../parts/ssd';
 import type { ClaimId } from './claims';
 
-export type StopId = 'desk' | 'key' | 'computer' | 'system' | 'code' | 'processor' | 'gates' | 'transistor' | 'atoms' | 'billions' | 'heap' | 'lens' | 'cells' | 'graphics' | 'pixel' | 'return';
+type StopId = 'desk' | 'key' | 'computer' | 'system' | 'code' | 'processor' | 'gates' | 'transistor' | 'atoms' | 'billions' | 'heap' | 'lens' | 'cells' | 'graphics' | 'pixel' | 'return';
 
 export type Stop = {
   id: StopId;
@@ -27,7 +29,6 @@ export type Stop = {
   picture: (j: Journey) => string;
 };
 
-const hex = (v: number) => `0x${v.toString(16).toUpperCase()}`;
 const bits = (v: number) => v.toString(2).padStart(8, '0');
 const NAMES: Record<string, string> = { '-': 'hyphen', '=': 'equals sign', '[': 'left bracket', ']': 'right bracket', '\\': 'backslash', ';': 'semicolon', "'": 'apostrophe', '`': 'backtick', ',': 'comma', '.': 'full stop' };
 /** What to call a character in a sentence, and what kind it is. A bare full stop or comma would be lost among the words. */
@@ -76,13 +77,13 @@ export const STOPS: Stop[] = [
     title: 'The operating system',
     simple: (j) => [`One program is in charge of all the others. It sees that the number means ${the(j.letter)}, and wakes up the notes app.`],
     text: (j) => [
-      'The arriving number interrupts the processor. A processor has several cores, and each can run one program at a time. Core 1 drops what it was doing, and the operating system, the program in charge of all the others, steps in.',
+      'The part of the computer that keeps asking the keyboard now has news, and interrupts the processor. This processor has eight cores, four of them drawn here, and each runs one program at a time. Core 1 drops what it was doing, and the operating system, the program in charge of all the others, steps in.',
       `Its keyboard driver, the part of it that deals with keyboards, looks up key number ${j.key} and finds your ${kindOf(j.letter)}, ${the(j.letter)}. The notes app has been asleep, waiting for a key. Now it wakes up, gets a turn and is handed ${the(j.letter)}.`,
     ],
     fine: () => 'The USB hardware asks the keyboard and interrupts the processor when an answer arrives, so the processor does not have to keep checking. Many real cores can run two programs at once. This is a small working model of a scheduler with 24 programs and 4 of the cores. Real systems weigh priorities and fairness, and split the keyboard work across several steps.',
     claims: ['interrupt', 'usb-asks', 'scheduler', 'keymap'],
     slow: 'a million',
-    picture: (j) => `Programs shown as named slips: twenty are waiting and four are on the processor's cores. The operating system takes over core 1, turns key number ${j.key} into ${the(j.letter)}, and the notes app moves from waiting onto the core.`,
+    picture: (j) => `Programs shown as named slips: twenty are waiting and four are on cores of the processor. The operating system takes over core 1, turns key number ${j.key} into ${the(j.letter)}, and the notes app moves from waiting onto the core.`,
   },
   {
     id: 'code',
@@ -105,8 +106,8 @@ export const STOPS: Stop[] = [
     simple: (j) => [j.changes ? 'The processor picks up the instruction, does the sum and keeps the answer.' : 'The processor picks up the instruction and does the comparison.'],
     text: (j) => [
       `The processor’s lid is off and its chip is turned over. One of its cores fetches the instruction, works out what it means and reads your ${kindOf(j.letter)} from a register, a slot that holds one number.`,
-      j.changes ? 'The arithmetic unit does the sum and the answer goes back into the register. Your letter is stored as eight bits, and only one of them changes.'
-        : `The arithmetic unit compares it with 97, the number for a. ${j.before} is less, so the core skips the line that makes capitals. Your ${kindOf(j.letter)} is stored as eight bits, and none of them changes.`,
+      j.changes ? 'The arithmetic unit does the sum and the answer goes back into the register. Your letter is stored as one byte, a group of eight bits, and only one of them changes.'
+        : `The arithmetic unit compares it with 97, the number for a. ${j.before} is less, so the core skips the line that makes capitals. Your ${kindOf(j.letter)} is stored as one byte, a group of eight bits, and none of them changes.`,
     ],
     fine: (j) => `${j.changes ? `${bits(j.before)} becomes ${bits(j.after)}.` : `The bits are ${bits(j.before)}. To compare two numbers, the unit takes one from the other and looks at the sign.`} Desktop cores work on many instructions at once and out of order. The chip is normally mounted face down under the metal lid, so we turned it over. This floor plan is simplified.`,
     claims: ['ascii', 'riscv', 'flip-chip', 'out-of-order'],
@@ -118,24 +119,24 @@ export const STOPS: Stop[] = [
     title: 'Small decisions',
     simple: () => ['The arithmetic unit is built from gates. A gate looks at two bits and gives one answer. Nine of them together can add, and four more can remember.'],
     text: (j) => [
-      'The arithmetic unit is built from gates. The wires between them carry the bits: a small voltage, the push that moves electricity, means 1, and no voltage means 0. A gate of this kind answers 0 if both its bits are 1, and otherwise 1.',
-      `Sums are done in columns, as on paper. ${j.changes ? 'Taking away 32 is the same as adding −32.' : 'To compare with 97, the unit adds −97 and looks at the answer.'} Nine gates do one column: a bit of your ${kindOf(j.letter)}, a bit of the other number, and the bit carried over.`,
-      'Four more keep the answer when the sum has moved on, because two of them feed each other in a loop. That is how a circuit remembers.',
+      'The arithmetic unit is built from gates, tiny circuits that take two bits and answer with one. The wires between them carry the bits: a small voltage, the push that moves electricity, means 1, and no voltage means 0. The gates here answer 0 if both bits are 1, and otherwise 1.',
+      `Sums are done in columns, as on paper. ${j.changes ? 'Taking away 32 is the same as adding −32.' : 'To compare with 97, the unit adds −97 and looks at the answer.'} Nine gates do one column: one bit of your ${kindOf(j.letter)}, marked “your bit”, a bit of the other number, and the bit carried over.`,
+      'Four more remember the answer after the sum has changed, because two of them feed each other in a loop.',
     ],
     fine: (j) => `Shown: bit ${j.column} of the addition, counting from 0. Each gate is a NAND, and any other circuit of this kind can be built from NANDs alone. A processor like this one has 64 columns, and real ones use quicker designs that work out the carries ahead of time. The loop is a D latch; the registers of a real core use an even smaller loop. In life these gates would be packed several times closer.`,
     claims: ['logic-level', 'nand', 'latch', 'carry'],
     slow: 'tens of billions of',
-    picture: () => 'Thirteen D-shaped gates joined by wires. The wires that carry a 1 glow. Two bits arrive on the left, the change runs from gate to gate, and the sum and the carry come out on the right. The last four gates keep the sum: two of them feed each other in a loop.',
+    picture: () => 'Thirteen D-shaped gates joined by wires. The wires that carry a 1 glow. The bits arrive on the left, the change runs from gate to gate, and the sum and the carry come out on the right. The last four gates keep the sum: two of them feed each other in a loop.',
   },
   {
     id: 'transistor',
     title: 'One switch',
     simple: () => ['Each of those gates is made of four switches, much like this one. It has no moving parts. A small voltage on top lets electricity through underneath.'],
     text: () => [
-      'A gate like the ones you just saw is four switches, and each switch is a transistor. The strip across its middle is, confusingly, called a gate as well. While there is a voltage on it, a current can flow through the silicon underneath, from one end to the other. Take the voltage away and it stops.',
-      'Modern chips stand the silicon up as a thin fin, so the gate wraps over three sides of it. This one reads the bit you have been following as it was before the sum: a 1, so it is on.',
+      'A gate like the ones you just saw is four switches, and each switch is a transistor. The strip across its middle is, confusingly, called a gate as well. While there is a voltage on it, electricity can flow from one end to the other through the silicon underneath, the material the chip is made of. Take the voltage away and it stops.',
+      'Modern chips stand the silicon up as a thin fin, so the gate wraps over three sides of it. This one folds up too, and then gets “your bit” as it was before the sum: a 1, so it switches on.',
     ],
-    fine: () => 'Shown: an n-type transistor, first in the flat shape used for decades, then folded into a fin 7 nm wide and 46 nm tall, a size one manufacturer reported in 2017. The newest chips wrap the gate all the way round. The curve is a standard textbook model with a 0.3 V threshold and a 0.7 V supply, and a trickle still leaks through when it is off. Two of the four in a NAND gate are p-type, which work the other way round and switch on when the voltage on the gate is low. Electrons are drawn far larger and fewer than life. Heat keeps them darting in every direction, which is toned down here. The voltage from source to drain carries them across at very roughly a third of that speed.',
+    fine: () => `Shown: an n-type transistor, first in the flat shape used for decades, then folded into a fin 7 nm wide and 46 nm tall, a size one manufacturer reported in 2017. The newest chips wrap the gate all the way round. The curve is a standard textbook model with a ${THRESHOLD} V threshold and a ${SUPPLY} V supply, and a trickle still leaks through when it is off. Two of the four in a NAND gate are p-type, which work the other way round and switch on when the voltage on the gate is low. Electrons are drawn far larger and fewer than life. Heat keeps them darting in every direction, which is toned down here. The voltage from source to drain carries them across at very roughly a third of that speed.`,
     claims: ['fet', 'drift', 'fin', 'fin-size', 'nand'],
     slow: 'a trillion',
     picture: () => 'A block of silicon with a metal gate across the middle. As the voltage on the gate rises, a glowing channel forms beneath it and points of light stream from the source to the drain. The flat block then folds into a tall thin fin with the gate wrapped over it.',
@@ -145,7 +146,7 @@ export const STOPS: Stop[] = [
     title: 'Inside the silicon',
     simple: () => ['This is as deep as we go. The balls are atoms. The bright dots are electrons, and the gate above pulls them together until they form a path.'],
     text: () => [
-      'This is the top of the fin, just under the gate, and as deep as this story goes. Each ball is one atom of silicon, joined to four others. The bright dots are electrons. Heat keeps them jittering, and almost none of them are here while the gate is off.',
+      'This is the top of the fin, just under the gate, and as deep as this story goes. Each ball is one atom of silicon, joined to four others. The bright dots are electrons, the tiny charges that an electric current is made of. Heat keeps them jittering, and almost none of them are here while the gate is off.',
       'Now the voltage rises. Its pull reaches through the insulator, the thin clear layer that keeps the gate and the silicon apart, and draws electrons in until they line the surface of the silicon. That is the path, and the electrons moving along it are the current.',
     ],
     fine: () => 'The crystal is drawn to scale: neighbouring atoms are 0.235 nm apart, and the pattern repeats every 0.543 nm. A patch this size would hold only a few electrons, not the dozens shown, and an electron is spread out over many atoms instead of being a dot. Real silicon also has a few foreign atoms mixed in to set how easily it conducts, and the insulator is a layered stack of glass and a denser material.',
@@ -161,8 +162,8 @@ export const STOPS: Stop[] = [
       'On the way out you passed that one switch, then its neighbours, then layer on layer of wiring. All of them are on this chip, which is about as big as a fingernail. A desktop processor has billions of transistors.',
       'Everything your computer does, for every program, comes down to these switches, joined into gates that add, compare and remember.',
     ],
-    fine: () => 'The chip is drawn 16 by 12 mm with eight cores, within the usual range for a desktop. The wiring you see from further away is a pattern made for this picture. On modern processes, more than a million transistors fit in a square a tenth of a millimetre wide.',
-    claims: ['billions', 'density'],
+    fine: () => 'The chip is drawn 16 by 12 mm with eight cores, within the usual range for a desktop. The wiring you see from further away is a pattern made for this picture.',
+    claims: ['billions'],
     picture: () => 'The whole chip, lying face up on the processor. Eight cores and the shared cache show as blocks of fine pattern that shift colour with the light.',
   },
   {
@@ -170,7 +171,7 @@ export const STOPS: Stop[] = [
     title: 'A bigger block',
     simple: () => ['The note was full, so the app asks for a bigger space, copies the note there and gives the old space back.'],
     text: (j) => [
-      'Your letter needs a place at the end of the note, but the note is full: 16 characters in a block of 16 bytes, one for each. So the app asks for a bigger block from the heap, the memory a program can borrow pieces of and give back.',
+      `Your ${kindOf(j.letter)} needs a place at the end of the note, but the note is full: 16 characters in a block of 16 bytes, one for each. So the app asks for a bigger block from the heap, the memory a program can borrow pieces of and give back.`,
       `The first free gap is too small. The next is big enough. The note is copied across, the old block goes back, and your ${kindOf(j.letter)} drops in at the end. Look at the old block: it is marked free, yet the letters are still there.`,
     ],
     fine: (j) => `These are the real bytes of the working model, with one tile for each byte. The allocator takes the first gap that fits and keeps a 16-byte label in front of every block. The new block is at address ${hex(j.newNote)}. Some systems wipe a block when it is given back. Many real allocators keep separate lists for different sizes, to find a gap faster.`,
@@ -183,10 +184,10 @@ export const STOPS: Stop[] = [
     title: 'The Software Lens',
     simple: (j) => [`The app only knows a made-up address for your ${kindOf(j.letter)}. The computer looks up where it really is: ${place(j)}.`],
     text: (j) => [
-      `The Software Lens shows a program and the hardware under it in one picture. Every place in memory has a number, called its address. The code says to put your ${kindOf(j.letter)} at the end of the note. For the program, that place is ${hex(j.va)}. The 0x means it is written in base 16.`,
+      `The Software Lens shows a program and the hardware under it in one picture, so that you can see where the things in the program really are. Every place in memory has a number, called its address. The code says to put your ${kindOf(j.letter)} at the end of the note. For the program, that place is ${hex(j.va)}, written the way programmers write addresses.`,
       `But the program’s addresses are private to it. The operating system keeps a list, the page table, that says where in the real memory each one is. Follow the light and you reach your ${kindOf(j.letter)} itself, in ${place(j)}.`,
     ],
-    fine: (j) => `In the code, that place is written note[length]. Here memory is handed out in pages of 4,096 bytes, and the table has one entry for each page. The light follows the working model: virtual address ${hex(j.va)}, through a three-level Sv39 page table, to physical address ${hex(j.pa)}, then bank group ${j.home.bankGroup}, bank ${j.home.bank}, row ${j.home.row}, column ${j.home.column}. Neighbouring bytes are dealt out across chips and sticks, so the heap page is spread over all 16 chips. Real memory controllers scramble the pattern further, and a real core keeps the letter in its cache first and writes it to the stick later.`,
+    fine: (j) => `In the code, that place is written note[length]. The 0x says that a number is in base 16, which has the letters A to F as extra digits. Here memory is handed out in pages of 4,096 bytes, and the table has one entry for each page. The light follows the working model: virtual address ${hex(j.va)}, through a three-level Sv39 page table, to physical address ${hex(j.pa)}, then bank group ${j.home.bankGroup}, bank ${j.home.bank}, row ${j.home.row}, column ${j.home.column}. Neighbouring bytes are dealt out across chips and sticks, so the heap page is spread over all 16 chips. Real memory controllers scramble the pattern further, and a real core keeps the letter in its cache first and writes it to the stick later.`,
     claims: ['paging', 'interleave', 'x8'],
     picture: (j) => `A thread of light runs from the line note[length] = letter, to the letter in the program's view of memory at ${hex(j.va)}, through the page table's entry for the ${REGIONS[2].name}, to one chip on a real memory stick: ${place(j)}.`,
   },
@@ -196,7 +197,7 @@ export const STOPS: Stop[] = [
     simple: (j) => [`Your ${nameOf(j.capital)} is held in eight tiny stores of electricity. Full means 1 and empty means 0.`],
     text: (j) => [
       `Each tube is a capacitor, a tiny store of electric charge, and each one holds one bit. Full is 1 and empty is 0. Together these eight read ${bits(j.after)}: your ${nameOf(j.capital)}.`,
-      'The charge is always leaking away, so the chip reads every row and tops it up about thirty times a second. Switch off the power and it is gone within seconds.',
+      'The charge is always leaking away, so the chip reads every one of its tubes and tops it up about thirty times a second. Switch off the power and it is gone within seconds.',
     ],
     fine: () => 'The eight bits of one byte are drawn side by side here; a real chip may spread them out. Some chips store certain bits the other way round, with charge meaning 0. In a chip each tube is reached through its own transistor. The tubes are also drawn short so that all eight fit in view: real ones can be more than 20 times taller than they are wide. The charges in the background are made up.',
     claims: ['dram-cell', 'tall', 'refresh', 'x8', 'true-anti'],
@@ -208,10 +209,10 @@ export const STOPS: Stop[] = [
     title: 'Thousands of small cores',
     simple: () => ['The processor hands the drawing over to the graphics card. Its chip has thousands of small cores. Each paints a few hundred dots, all at the same time.'],
     text: (j) => [
-      `The note has changed, so it has to be drawn again with your ${nameOf(j.capital)} in it. The processor hands that job to the graphics card. Here it is out of its slot, with its cooler off.`,
-      'In most programs each step waits for the one before, and the processor’s few powerful cores are best at that. In a picture, hardly any dot has to wait for another, so this chip has thousands of simple cores that work in groups, each doing the same thing to many dots at once. The picture is cut into tiles, and each group of cores works out every dot of one tile and then takes the next. The finished tiles collect in the memory chips around it.',
+      `The note has changed, so it has to be drawn again with your ${nameOf(j.capital)} in it. The processor hands that job to the graphics card. The card comes out of its slot and its cooler comes off, so that you can see the chip.`,
+      'In most programs each step waits for the one before, and the processor’s few powerful cores are best at that. In a picture, hardly any dot has to wait for another, so this chip has thousands of simple cores that work in groups, each doing the same thing to many dots at once. The picture is cut into tiles, and each group of cores works out every dot of one tile and then takes the next. The finished tiles collect in the card’s own memory, the chips around this one.',
     ],
-    fine: () => 'Shown: 84 groups of 128 cores, 10,752 in all, the same count as one large chip of 2025. The drawing copies no product. Within a group, 32 cores at a time run one instruction in step. On a screen that draws 60 pictures a second, a real card has at most 17 milliseconds for all of this. Memory on the card is faster than the sticks on the motherboard, but a program first has to move its data there.',
+    fine: () => 'Shown: 84 groups of 128 cores, 10,752 in all, the same count as one large chip of 2025. The drawing copies no product. Within a group, 32 cores at a time run one instruction in step. Memory on the card is faster than the sticks on the motherboard, but a program first has to move its data there.',
     claims: ['gpu-cores', 'gpu-parallel', 'gpu-tiles', 'vram', 'framebuffer'],
     slow: 'at least 200',
     picture: (j) => `A graphics card without its cooler. The chip in the middle is covered in small blocks, each holding 128 cores, and they light up in beats. Above it the picture of the note fills in tile by tile, all over at once, until it shows ALL THE WAY DOWN and ${the(j.capital)}.`,
