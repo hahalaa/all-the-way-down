@@ -10,6 +10,7 @@ import { BLOCKS, buildProcessor } from './processor';
 import { buildHeap, buildLens, buildSystem } from './software';
 import { buildTransistor } from './transistor';
 import { buildCells } from './cells';
+import { struck } from './paper';
 import { NotesApp, REGIONS, takeJourney, type Journey } from '../model/app';
 import { PARTS } from '../content/stops';
 import { SUPPLY } from '../model/logic';
@@ -128,7 +129,11 @@ export class Director {
   private lit: string | undefined;
   private spin = 0;
   /** 1 while the computer has power. */
-  private power = 1;
+  power = 1;
+  /** What there is to hear in this frame, in steps above the letter's own note. */
+  notes: number[] = [];
+  /** How far the visitor's key is down, from 0 to 1. */
+  private down = 0;
   private spark;
   /** Everything that can be lifted away: where it rests, how far it has been taken out, and how the visitor has turned it. */
   private pieces = new Map<string, { o: THREE.Object3D; rest: THREE.Vector3; turn: THREE.Quaternion; middle: THREE.Vector3; size: THREE.Vector3; out: number }>();
@@ -507,6 +512,8 @@ export class Director {
     this.stage.still = this.moved >= 1 && !this.scrubbed && !this.rewind && !this.exhibits.get(this.stop)?.busy?.() && ![...this.pieces.values()].some((p) => p.out) && (this.pace === 0 || this.time > Math.max(15, this.span ?? 0) || !this.span && !this.exhibits.has(this.stop));
     this.stage.frame(real, this.clock.value, step);
     this.scrubbed = false;
+    // On the way there, only the letter's own note counts.
+    this.notes = [...new Set(struck.splice(0))].filter((n) => !n || this.time >= 0 && !this.rewind);
   }
 
   private apply(dt: number): void {
@@ -520,8 +527,12 @@ export class Director {
     // Keyboard: the key drops, meets the contact, and is held.
     const down = ramp(this.at('key'), 0.6, 2.6) * m.key;
     room.keyboard.pose(j.letter, m.key, down);
+    // The letter's own note: when its key makes contact, and when its pixel lights.
+    if (dt && down > 0.8 && this.down <= 0.8) struck.push(0);
+    this.down = down;
     const { monitor } = room, { ink } = monitor;
     if (stop === 'return' || (stop === 'pixel' && (this.typed || (!this.route.length && t > -2.6)))) {
+      if (!this.typed) struck.push(0);
       this.typed = j.capital;
       ink.value = 1;
     } else if (this.typed && this.moved > 0.5) ink.value = fade(ink.value, false, dt);

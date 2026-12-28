@@ -4,15 +4,15 @@ import * as THREE from 'three';
 type Side = { c: string; r?: number; m?: number; e?: string; ei?: number; o?: number };
 type Extra = THREE.MeshPhysicalMaterialParameters;
 
-/** 0 is night, 1 is afternoon. Materials glide between the two while the light changes. */
-export const theme = { t: 0 };
+/** `t`: 0 is night, 1 is afternoon. `spring`: 0 is autumn, 1 is spring, which only shows by day. Materials glide between the two while the light changes. */
+export const theme = { t: 0, spring: 0 };
 const updates: ((t: number) => void)[] = [];
 export const onTheme = (f: (t: number) => void): void => {
   updates.push(f);
   f(theme.t);
 };
-export function setThemeMix(t: number): void {
-  theme.t = t;
+export function setThemeMix(t: number, spring = theme.spring): void {
+  Object.assign(theme, { t, spring });
   for (const f of updates) f(t);
 }
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -113,6 +113,9 @@ export const mats = {
   // Small worlds
   tile: make({ c: TILE[0], r: 0.3 }, { c: TILE[1], r: 0.55 }, { clearcoat: 0.5, clearcoatRoughness: 0.25 }),
 };
+
+const young = new THREE.Color('#5f9a3c');
+onTheme((t) => mats.leaf.color.lerp(young, t * theme.spring * 0.75));
 
 /** A material that shines with the letter's or the data's colour. */
 export function signal(color: { value: THREE.Color }, strength = 1, transparent = false): THREE.MeshBasicMaterial {

@@ -170,7 +170,9 @@ export class Stage {
     this.key.shadow.radius = 3;
     worlds.desk.scene.add(this.key, this.key.target);
     const sun = new THREE.Color('#ffd09a').multiplyScalar(5), moon = new THREE.Color('#8fb2f0').multiplyScalar(1.5);
-    onTheme((t) => this.key.color.copy(moon).lerp(sun, t));
+    // Spring light is clearer: less amber, and a little stronger.
+    const fresh = new THREE.Color('#ffe6c4').multiplyScalar(5.3), day = new THREE.Color();
+    onTheme((t) => this.key.color.copy(moon).lerp(day.copy(sun).lerp(fresh, theme.spring), t));
   }
 
   /** Fit the picture to the window. When only the words changed size, it glides to its new place. Returns whether it moved at once. */
@@ -641,7 +643,7 @@ export class Stage {
     u.uTime.value = time;
     u.uExposure.value = mix(1.95, 0.84, theme.t);
     u.uBloom.value = mix(0.085, 0.045, theme.t);
-    u.uHaze.value.setRGB(mix(0.0012, 0.012, theme.t), mix(0.0018, 0.008, theme.t), mix(0.0035, 0.003, theme.t));
+    u.uHaze.value.setRGB(mix(0.0012, mix(0.012, 0.008, theme.spring), theme.t), mix(0.0018, 0.008, theme.t), mix(0.0035, mix(0.003, 0.006, theme.spring), theme.t));
     this.post.finish(r.cam, r.focus, {
       mix: r.mix, second: r.second,
       ao: this.quality.fine ? 0.85 * r.effects : 0,

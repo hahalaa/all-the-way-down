@@ -9,6 +9,7 @@ import { WHAT_IF } from './what-if';
 export { finder } from './explore';
 export { PARTS } from './parts';
 export { QUESTIONS } from './content/what-if';
+export { speaker } from './sound';
 
 export type Shell = {
   /** What this page kept in the link. */

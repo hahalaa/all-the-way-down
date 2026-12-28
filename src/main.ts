@@ -14,6 +14,7 @@ import { placeNames } from './names';
 import type { Room } from './rooms';
 import type { Gates } from './scene/gates';
 import type { Director } from './scene/journey';
+import type { Speaker } from './sound';
 import { showSources } from './sources';
 import { showRuler, Still } from './still';
 import { $, button, calm, caption, DEPTHS, el, reading, saved, say } from './ui';
@@ -24,7 +25,7 @@ const root = document.documentElement, view = $<HTMLCanvasElement>('view');
 
 type Theme = 'night' | 'afternoon';
 /** `own` is what the page itself keeps in the link, such as the steps taken in the playground. */
-const here = { place: 'desk', letter: 'a', theme: root.dataset.theme as Theme, own: '' };
+const here = { place: 'desk', letter: 'a', theme: root.dataset.theme as Theme, spring: saved.get('season') === 'spring', own: '' };
 const stopAt = (place = here.place) => STOPS.findIndex((s) => s.id === place);
 /** The pages beyond the story. They arrive just after the first picture. */
 const fetching = import('./rooms').catch(() => undefined);
@@ -33,6 +34,11 @@ let room: Room | undefined;
 
 /** A moment and a view to restore, from a copied link. */
 let wanted: { time?: number; look?: number[] } = {};
+/** The light the link asks for. Spring is an afternoon too. */
+const lightInLink = (): { theme?: Theme; spring?: boolean } => {
+  const light = /\/(night|afternoon|spring)\b/.exec(location.hash)?.[1];
+  return !light ? {} : light === 'night' ? { theme: light } : { theme: 'afternoon', spring: light === 'spring' };
+};
 /** A damaged link falls back to the start, one piece at a time. */
 function readLink(): void {
   const [place, letter, , ...more] = location.hash.slice(1).split('/');
@@ -47,7 +53,7 @@ function readLink(): void {
   wanted = { time: time ? Number(time.slice(1)) : undefined, look: look?.slice(1).split(',').map(Number) };
   here.own = more.find((m) => m !== time && m !== look) ?? '';
 }
-const link = (...more: string[]) => ['', encodeURIComponent(here.letter), here.theme, here.own, ...more].filter((x, i) => !i || x).join('/').replace(/^/, `#${here.place}`);
+const link = (...more: string[]) => ['', encodeURIComponent(here.letter), here.spring && here.theme === 'afternoon' ? 'spring' : here.theme, here.own, ...more].filter((x, i) => !i || x).join('/').replace(/^/, `#${here.place}`);
 /** `step` adds a page to the browser's history, so its Back button goes to the last place. */
 const writeLink = (step = false) => history[step ? 'pushState' : 'replaceState']('ours', '', here.place === 'desk' ? location.pathname + location.search : link());
 /** A link to exactly this: the place, the moment and the way the picture is turned. */
@@ -300,6 +306,19 @@ $('theme').onclick = () => {
 // ---------------------------------------------------------------- The menu
 
 const menu = $<HTMLDetailsElement>('menu');
+
+let ears: Speaker | undefined, hearing = false;
+function soundSwitch(): HTMLElement {
+  const name = () => (hearing ? 'Turn the sound off' : 'Turn the sound on');
+  const b = button(name(), () => {
+    hearing = !hearing;
+    // Browsers only allow sound that starts with a press like this one.
+    ears ??= rooms!.speaker(new AudioContext());
+    void ears.turn(hearing);
+    b.textContent = name();
+  }, 'plain');
+  return b;
+}
 function fillMenu(): void {
   const go = (text: string, to: string) => button(text, () => {
     menu.open = false;
@@ -316,6 +335,12 @@ function fillMenu(): void {
     })] : []),
     go('Follow a key press', 'desk'), go('Look around the desk and the computer', 'part-desk'), go('Take the computer apart', 'apart'), go('Play with the stack and the heap', 'playground'), el('hr'),
     ...(rooms ? [el('p', { textContent: 'What happens when...' }), ...rooms.QUESTIONS.map((q) => go(q.menu, q.id)), el('hr')] : []),
+    ...(director && rooms ? [soundSwitch(), ...(here.theme === 'afternoon' ? [button(here.spring ? 'Make it autumn' : 'Make it spring', () => {
+      menu.open = false;
+      here.spring = !here.spring;
+      saved.set('season', here.spring ? 'spring' : 'autumn');
+      if (here.place !== 'desk') writeLink();
+    }, 'plain')] : []), el('hr')] : []),
     copy, button('Sources, and what is a model', () => {
       menu.open = false;
       showSources();
@@ -356,9 +381,9 @@ addEventListener('hashchange', () => {
     journey = takeJourney(here.letter);
     director?.setLetter(here.letter);
   }
-  const theme = /night|afternoon/.exec(location.hash)?.[0] as Theme | undefined;
+  const light = lightInLink();
   // Going back through the journey keeps the light as it is now; a link that was typed or pasted sets it.
-  if (theme && history.state !== 'ours') here.theme = theme;
+  if (history.state !== 'ours') Object.assign(here, light);
   showTheme();
   if (here.place !== was.place || here.letter !== was.letter || here.own !== was.own || wanted.time !== undefined) travel(here.place, { step: false, own: here.own });
 });
@@ -471,6 +496,7 @@ let still: Still | undefined;
 
 async function start(): Promise<void> {
   readLink();
+  Object.assign(here, lightInLink());
   // A link to a page beyond the story has to wait for that page's words.
   if (/^#[a-z]/.test(location.hash) && stopAt(location.hash.slice(1).split('/')[0]) < 0) {
     rooms = await fetching;
@@ -522,8 +548,9 @@ function run(look: typeof import('./scene/look')): void {
   for (const n of ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const) addEventListener(n, () => (touched = performance.now()), { passive: true });
   const frame = (now: number) => {
     requestAnimationFrame(frame);
-    const goal = here.theme === 'night' ? 0 : 1, t = look.theme.t;
-    const busy = d.stage.flying || t !== goal || now - touched < 20_000;
+    // The still shows autumn, so spring comes once it has gone.
+    const goal = here.theme === 'night' ? 0 : 1, season = here.spring && !still ? 1 : 0, { t, spring } = look.theme, change = t !== goal || spring !== season;
+    const busy = d.stage.flying || change || now - touched < 20_000;
     // Nobody is moving anything: draw half as often and let the machine cool down.
     if (!busy && (skip = !skip)) return;
     if (d.stage.behind) return;
@@ -533,7 +560,7 @@ function run(look: typeof import('./scene/look')): void {
       if (now - last > 21) late++;
     }
     last = now;
-    if (t !== goal) look.setThemeMix(calm.matches ? goal : goal > t ? Math.min(1, t + dt / 2.4) : Math.max(0, t - dt / 2.4));
+    if (change) look.setThemeMix(...([[t, goal], [spring, season]].map(([is, to]) => (calm.matches ? to : to > is ? Math.min(1, is + dt / 2.4) : Math.max(0, is - dt / 2.4))) as [number, number]));
     still?.handOver(d, dt);
     if (landing && d.time >= 0 && !d.stage.flying) {
       if (landing.place === d.place) {
@@ -551,6 +578,7 @@ function run(look: typeof import('./scene/look')): void {
     readGate();
     readBits();
     if (d.place === here.place) room?.frame?.(d);
+    if (hearing) ears!.hear({ metres: d.stage.scaleOf * 0.1 * innerWidth, day: t, spring, power: d.power, current: d.stop === 'transistor' || d.stop === 'atoms' ? conduction(d.now.volts) : 0, notes: d.notes, letter: here.letter }, dt);
     // More than one frame in ten is late.
     if (late > 9) d.stage.soften();
     if (late > 9 || frames > 90) late = frames = 0;

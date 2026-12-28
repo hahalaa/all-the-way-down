@@ -38,6 +38,10 @@ The heap's allocator and the operating system's services run in TypeScript, outs
 - The graphics chip has 84 groups of 128 small cores, like a large card of 2025. Each group works on one tile of the picture at a time. On the way there the card slides out and its cooler comes off.
 - The three "What happens when" scenes are data close by or far away, saving a file and pulling the plug, and twenty programs at once. Each is a diagram read from its own model, floating in front of the motherboard, with buttons on the page that lead to the parts it happens in. Its settings are in the link.
 - When the plug is pulled, the lamps and fans in the computer stop and the light from the window stays.
+- Sound is off at the start of every visit and is turned on in the menu. The page makes all of it from noise and sine waves in `src/sound.ts`: rain at night, a murmur of voices by day, fans inside the case, and less and less on the way down. How wide the view is decides what is heard.
+- Every key has a note of its own. It sounds when the key makes contact and again when its pixel lights. The other notes come from the scenes: a tile that lights up or changes its character plays one, higher towards the right. They keep to a five-tone scale around the letter's note.
+- The menu turns the afternoon from autumn to spring, with blossom, new leaves and clearer light. A link says `spring` in place of `afternoon`. The picture of the desk that shows first is always autumn, and the season turns once the live scene has taken over.
+- Shadows are drawn every other frame, and in the crystal only when the light changes. The graphics chip was full there.
 - The flash cell is cut open to show the electrons shut inside its insulator. It has a page and no stop in the story.
 - The note is exactly 16 characters, so its 16-byte block is full and one more letter forces a bigger one.
 - The memory is two 16 GB sticks of eight chips each. Chips, sticks and banks are chosen by a simple mapping; real controllers scramble it further.
@@ -67,6 +71,30 @@ The heap's allocator and the operating system's services run in TypeScript, outs
 - Without 3D, or without a graphics chip, the site becomes one illustrated page. `scripts/stills.mjs` takes its pictures.
 - No linter plugins: TypeScript in strict mode and oxlint cover what the project needs.
 
+## Where things are
+
+A pressed key goes through the code like this. `begin` in `src/main.ts` receives the letter and calls `takeJourney` in `src/model/app.ts`, which runs the notes app on the model processor and records every step. The result, a `Journey`, goes to the director in `src/scene/journey.ts`, which tells each scene what to show, and to `src/content/stops.ts`, which writes the words around it.
+
+- `src/model/`: the working models. They know nothing about the picture or the page.
+- `src/content/`: the words and the list of sources.
+- `src/scene/`: everything in 3D. `stage.ts` owns the camera and draws the worlds, `look.ts` holds every colour and material in both themes, and `more.ts` builds the scenes beyond the first ones.
+- `src/parts/`: one file for each part of the computer. A new file here is a new part, and nothing else has to change.
+- `src/main.ts` is the page itself: the link, the buttons, the menu and the flights. `explore.ts`, `playground.ts` and `what-if.ts` are the pages beyond the story, and arrive later through `rooms.ts`.
+
+## Dependencies
+
+Four packages reach the visitor: three.js, which draws the scenes, and the three typefaces. The fonts come from npm so that the site asks no other server for anything.
+
+The rest are for building and checking.
+
+| Package | Why it is needed |
+| --- | --- |
+| vite | Serves the site while working on it, and bundles it into small files that load when needed |
+| typescript, @types/three, @types/node | Catch mistakes before anything runs. A misspelt part or claim fails the check |
+| oxlint | Finds unused and suspicious code |
+| vitest | Runs the tests of the models and the words |
+| @playwright/test | Runs the site in a real Chrome with a graphics chip, and takes the still pictures |
+
 ## Speed
 
 The budget is 95% of frames within 17 ms on a laptop and 34 ms on a phone, and no freeze over 100 ms. Measured on 28 December 2026, on mains power, with the built site, an empty cache, shaders the Mac had never compiled, and headless Chrome on an Apple M3. Another program was using a full processor core throughout. "Before" is the version of 26 December.
@@ -89,5 +117,4 @@ The phone is the same laptop with a 390 x 844 window at 3x. That checks the layo
 
 ## Next
 
-1. Sound, and the seasons.
-2. Fresh reviews of the facts, the pictures and the words, and a speed check on a real mid-range phone.
+1. Fresh reviews of the facts, the pictures and the words, and a speed check on a real mid-range phone.

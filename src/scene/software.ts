@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mats, printed, signal, letterColor, dataColor, mix } from './look';
 import { box, canvas, clamp, MONO, put, ramp, SANS, type V3 } from './kit';
-import { Card, Thread, Tiles } from './paper';
+import { Card, chime, Thread, Tiles } from './paper';
 import { memoryStick, STICK, STICK_TURN, STICKS } from './computer';
 import { dieMaterial, ringPlane } from './processor';
 import { System, type Program } from '../model/system';
@@ -81,6 +81,7 @@ export function buildSystem(parent: THREE.Object3D) {
     return k;
   });
   let note: Card | undefined;
+  const sound = chime([2.4, 4], [3.6, 6], [5.4, 7], [8, 9]);
   return {
     group: g,
     prepare(j: Journey) {
@@ -94,6 +95,7 @@ export function buildSystem(parent: THREE.Object3D) {
     pose(show: number, t: number, wide: boolean) {
       g.visible = show > 0.001;
       if (!g.visible) return;
+      sound(t);
       titles[0].group.position.set(-COL * (wide ? 1.62 : 0.52), 0.42, 0);
       titles[1].group.position.set(COL * 0.52, wide ? 0.42 : -0.05, 0);
       titles[2].group.position.set(COL * (wide ? 1.62 : 0.52), 0.42, 0);
@@ -404,6 +406,7 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
     thread.route([...lead, bend, top], 2.4);
   };
   let frames: number[] = [];
+  const sound = chime([1.4, 3], [2.5, 4], [3.6, 5], [4.8, 7], [5.9, 9]);
 
   return {
     group: g, open, stick: stick.group,
@@ -422,6 +425,7 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
       g.visible = c.out > 0.001;
       if (!g.visible) return;
       if (wide !== landscape) layout(landscape);
+      sound(t);
       stage.visible = c.out >= 0.5;
       place(ramp(c.out, 0.5, 1));
       cards.forEach((k, i) => {

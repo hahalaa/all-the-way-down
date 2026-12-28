@@ -1,7 +1,7 @@
 /** The desk by the window, with everything on it except the computer. Units are 10 cm; the desk top is y = 0. */
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { letterColor, LETTER, mats, mix, onTheme, printed, uniformPair } from './look';
+import { letterColor, LETTER, mats, mix, onTheme, printed, theme, uniformPair } from './look';
 import { bake, box, breathe, canvas, copies, GREEN, mesh, put, RED, rod, SANS, seeded, SERIF, sheet, tube, type V3 } from './kit';
 import { NOTE } from '../model/app';
 import { KEYS } from '../model/system';
@@ -46,9 +46,9 @@ float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * 
 
 function outside(clock: { value: number }): THREE.ShaderMaterial {
   const m = new THREE.ShaderMaterial({
-    uniforms: { uDay: { value: 0 }, uTime: clock },
+    uniforms: { uDay: { value: 0 }, uSpring: { value: 0 }, uTime: clock },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 vUv; uniform float uDay, uTime; ${NOISE}
+    fragmentShader: `varying vec2 vUv; uniform float uDay, uSpring, uTime; ${NOISE}
       float roof(float col, float d){ return .85 - d * .17 - .32 * hash(vec2(col, d)); }
       /* Everything out there is far out of focus: soft roof lines, and each light a round disc. */
       vec3 city(vec2 p){
@@ -78,7 +78,7 @@ function outside(clock: { value: number }): THREE.ShaderMaterial {
         return c;
       }
       vec3 garden(vec2 p){
-        vec3 sky = mix(vec3(1.25, .86, .48), vec3(.95, .82, .62), p.y);
+        vec3 sky = mix(mix(vec3(1.25, .86, .48), vec3(.95, .82, .62), p.y), mix(vec3(1.1, 1.02, .82), vec3(.66, .84, 1.04), p.y), uSpring);
         vec3 c = sky * 1.5;
         for (int l = 0; l < 4; l++) {
           float d = float(l);
@@ -86,21 +86,25 @@ function outside(clock: { value: number }): THREE.ShaderMaterial {
           float body = fbm(q * 1.5) + .34 * (1. - p.y) + .05 * d;
           vec3 leaf = mix(vec3(.86,.36,.07), vec3(1.05,.64,.14), noise(q * 2.6));
           leaf = mix(leaf, vec3(.5,.42,.12), step(.6, noise(q * .8 + 4.)) * .7);
+          // In spring the nearer trees are in blossom and the rest are in new leaf.
+          vec3 young = mix(vec3(.36,.62,.14), vec3(.66,.88,.3), noise(q * 2.6));
+          young = mix(young, mix(vec3(1.75,.82,1.02), vec3(1.8,1.32,1.35), noise(q * 5.)), smoothstep(.46, .56, noise(q * 1.3 + 9. + d * 3.)) * (.55 + .13 * d));
+          leaf = mix(leaf, young, uSpring);
           leaf *= .42 + .75 * noise(q * 4.3 + 9.);
           c = mix(c, leaf * (1.15 - d * .16), smoothstep(.5, .6, body));
           // Sunlight through the gaps, as round out-of-focus spots
           vec2 g = q * 4.6, id = floor(g), f = fract(g) - .5;
           float r = .22 + .22 * hash(id + 2.);
-          c += vec3(1., .74, .36) * smoothstep(r, r - .06, length(f)) * step(.8, hash(id + d)) * .42;
+          c += mix(vec3(1., .74, .36), vec3(1., .95, .74), uSpring) * smoothstep(r, r - .06, length(f)) * step(.8, hash(id + d)) * .42;
         }
         float trunk = smoothstep(.028, .02, abs(p.x - .22 - .02 * sin(p.y * 5.))) + smoothstep(.018, .012, abs(p.x - .78 + .03 * p.y));
         c = mix(c, vec3(.17,.09,.045), clamp(trunk, 0., 1.) * .85);
-        // Leaves drifting down
+        // Leaves drifting down, or petals
         for (int i = 0; i < 9; i++) {
           float k = float(i), t = fract(k * .37 + uTime * (.03 + .015 * hash(vec2(k, 5.))));
           vec2 q = vec2(hash(vec2(k, 3.)) + .06 * sin(t * 9. + k), 1.08 - t * 1.2);
           vec2 e = (p - q) * vec2(1.35, 1.); float a = t * 7. + k; e = mat2(cos(a), -sin(a), sin(a), cos(a)) * e;
-          c = mix(c, vec3(.95,.42,.08), smoothstep(.016, .01, length(e * vec2(1., 1.9))));
+          c = mix(c, mix(vec3(.95,.42,.08), vec3(1.25,.86,.92), uSpring), smoothstep(.016, .01, length(e * vec2(1., 1.9)) * (1. + .5 * uSpring)));
         }
         return c;
       }
@@ -117,7 +121,10 @@ function outside(clock: { value: number }): THREE.ShaderMaterial {
         gl_FragColor = vec4(mix(night * 1.5, day * 1.25, smoothstep(0., 1., uDay)), 1.);
       }`,
   });
-  onTheme((t) => (m.uniforms.uDay.value = t));
+  onTheme((t) => {
+    m.uniforms.uDay.value = t;
+    m.uniforms.uSpring.value = theme.spring;
+  });
   return m;
 }
 

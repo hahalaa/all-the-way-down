@@ -52,7 +52,18 @@ const glyphSheet = () => (glyphs ??= canvas(1024, 1024, (c) => {
   c.fill();
 }));
 
-type Tile = { at: V3; glyph: number; back?: number; flip?: number; tilt?: number; size?: number; lit?: number; letter?: number; fade?: number };
+/** Notes for what has just happened in the picture, in steps of the scale. The director collects them after every frame. */
+export const struck: number[] = [];
+/** Notes for moments of a scene, each given as the second and the step. Call the result with the time in every frame. */
+export const chime = (...marks: [number, number][]) => {
+  let last = 0;
+  return (t: number): void => {
+    for (const [at, step] of marks) if (last < at && t >= at) struck.push(step);
+    last = t;
+  };
+};
+
+type Tile = { at: V3; glyph: number; back?: number; flip?: number; tilt?: number; size?: number; lit?: number; letter?: number; fade?: number; /** Makes no sound, such as the digits of a clock. */ mute?: boolean };
 
 /** Many small tiles with one character each. The back can carry a second character, so a tile can turn over. */
 export class Tiles {
@@ -60,7 +71,10 @@ export class Tiles {
   private glyph: THREE.InstancedBufferAttribute;
   private state: THREE.InstancedBufferAttribute;
   private d = new THREE.Object3D();
-  constructor(parent: THREE.Object3D, readonly count: number, w: number, h: number) {
+  /** For each tile, twice its character and 1 more while it is lit. */
+  private on: Uint8Array;
+  constructor(parent: THREE.Object3D, readonly count: number, private w: number, h: number) {
+    this.on = new Uint8Array(count);
     const depth = Math.min(w, h) * 0.32;
     const g = new RoundedBoxGeometry(w, h, depth, 3, Math.min(w, h) * 0.13);
     this.glyph = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2);
@@ -108,6 +122,10 @@ void main() { float uDay = swept(); vec3 uInk = mix(uInks[0], uInks[1], uDay), u
     d.updateMatrix();
     this.mesh.setMatrixAt(i, d.matrix);
     this.glyph.setXY(i, t.glyph, t.back ?? t.glyph);
+    // A tile that lights up or changes its character is heard. Further to the right is higher.
+    const on = !t.mute && (t.size ?? 1) > 0.9 ? Number((t.lit ?? 0) >= 0.5) + 2 * t.glyph : 0, was = this.on[i];
+    if ((on & 1) > (was & 1) || was > 1 && on > 1 && on >> 1 !== was >> 1) struck.push(1 + (((Math.round(t.at[0] / this.w) % 10) + 10) % 10));
+    this.on[i] = on;
     this.state.setXYZ(i, t.lit ?? 0, t.letter ?? 0, t.fade ?? 0);
   }
   done(): void {

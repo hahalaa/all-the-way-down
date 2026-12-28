@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { dataColor, glow, letterColor, mats, onTheme, printed, uniformPair } from './look';
 import { bake, box, canvas, clamp, copies, corners, GREEN, put, ramp, rod, seeded, sheet, unitBox, type Spot, type V3 } from './kit';
-import { Card, Thread } from './paper';
+import { Card, chime, Thread } from './paper';
 import { CARD } from './computer';
 import { drawNotes, SCREEN } from './room';
 import type { Exhibit } from './exhibit';
@@ -151,6 +151,8 @@ export function buildGraphics({ inside, card: whole, clock }: Site): Exhibit {
   // The whole card belongs to the computer. Its plate stays behind this board, and its cooler goes to the desk in front of the case, fans up.
   const { board: plain, cooler } = whole.userData as Record<string, THREE.Object3D>, rest = new THREE.Vector3(...CARD), desk = new THREE.Vector3(-0.3, -1.33, 4), over = turned(Math.PI);
   let last = -1;
+  // Every core works at once, and each beat of theirs is one note.
+  const sound = chime([0.3, 1], ...Array.from({ length: ROUNDS * 4 }, (_, i): [number, number] => [FROM + (i * ROUND) / 4, 3 + ((i * 3) % 7)]), [FROM + ROUNDS * ROUND + 0.3, 10]);
   return {
     id: 'graphics', root, moves: { door: 1, cooler: 1 }, span: FROM + ROUNDS * ROUND + 2.4,
     shot: (wide) => ({ world: 'desk', at: new THREE.Vector3(1.2, 1.9 + 0.105, 1.55), yaw: 0.13, pitch: 0.02, w: wide ? 1.0 : 0.86, h: wide ? 1.08 : 1.14, aperture: 0.9 }),
@@ -180,6 +182,7 @@ export function buildGraphics({ inside, card: whole, clock }: Site): Exhibit {
       holder.scale.setScalar(Math.max(0.001, rise));
       beams.forEach((b) => b.reach(rise < 1 ? 0 : ramp(t, 0.3, FROM)));
       u.uT.value = work;
+      sound(t);
       const busy = work > 0 && work < ROUNDS * ROUND ? 1 : 0;
       trace.color.copy(off.value).lerp(dataColor.value.clone().multiplyScalar(glow.value * 0.8), busy * (0.55 + 0.45 * Math.sin(work * 21)));
       out.reach(ramp(t, FROM + ROUNDS * ROUND + 0.3, FROM + ROUNDS * ROUND + 1.6));

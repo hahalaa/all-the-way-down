@@ -191,3 +191,43 @@ test('a link to a part of a scene that arrives late waits for it', async ({ page
   }
   expect(errors).toEqual([]);
 });
+
+test('sound is off until it is asked for, and then the letter has its own note', async ({ page }) => {
+  await page.addInitScript(() => {
+    const heard: number[] = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...when) {
+      heard.push(this.frequency.value);
+      start.apply(this, when);
+    };
+    Object.assign(window, { heard });
+  });
+  const heard = () => page.evaluate(() => (window as unknown as { heard: number[] }).heard.length);
+  await open(page, '#return/a/night');
+  expect(await heard()).toBe(0);
+  await page.locator('#menu summary').click();
+  await page.getByRole('button', { name: 'Turn the sound on' }).click();
+  await expect(page.getByRole('button', { name: 'Turn the sound off' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('k');
+  // K is ten semitones above A, which has the D below the middle of the piano.
+  const own = 146.8 * 2 ** (10 / 12);
+  await expect.poll(() => page.evaluate((f) => (window as unknown as { heard: number[] }).heard.some((x) => Math.abs(x - f) < 0.5), own), { timeout: 20_000 }).toBe(true);
+  await page.locator('#menu summary').click();
+  await page.getByRole('button', { name: 'Turn the sound off' }).click();
+  await expect(page.getByRole('button', { name: 'Turn the sound on' })).toBeVisible();
+});
+
+test('autumn turns to spring, in the link and on the next visit', async ({ page }) => {
+  await open(page, '#return/a/afternoon');
+  await page.locator('#menu summary').click();
+  await page.getByRole('button', { name: 'Make it spring' }).click();
+  expect(new URL(page.url()).hash).toBe('#return/a/spring');
+  await open(page, '?again');
+  await page.locator('#menu summary').click();
+  await expect(page.getByRole('button', { name: 'Make it autumn' })).toBeVisible();
+  // A link to autumn wins over what was chosen before.
+  await open(page, '?more#system/a/afternoon');
+  await page.locator('#menu summary').click();
+  await expect(page.getByRole('button', { name: 'Make it spring' })).toBeVisible();
+});

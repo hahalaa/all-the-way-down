@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { dataColor, glow, letterColor, mix, onTheme } from './look';
 import { bake, box, mesh, put, ramp, seeded, type V3 } from './kit';
+import { chime } from './paper';
 import { fitDots, paint, smallWorld } from './small';
 import type { Exhibit } from './exhibit';
 import type { Site } from './more';
@@ -97,6 +98,7 @@ export function buildFlash({ inside, clock }: Site): Exhibit {
   inside.updateWorldMatrix(true, false);
   inside.localToWorld(at);
   inside.getWorldQuaternion(turn).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+  const sound = chime([1.6, 2], [2.3, 6], [2.7, 7], [3.1, 8], [4.8, 3]);
   return {
     id: 'flash', root, moves: { door: 1, cooler: 1 }, span: 6.5,
     world: { scene, anchor: { at, turn, scale: 1e-7 }, near: [2600, 800] },
@@ -104,6 +106,7 @@ export function buildFlash({ inside, clock }: Site): Exhibit {
     pose(show, t) {
       root.visible = true;
       if (!show) return;
+      sound(t);
       // The layer pulls with a high voltage, and the electrons go through the thin insulator. When it stops, they are shut in.
       const pull = ramp(t, 1.2, 2) - ramp(t, 4.2, 4.8);
       picked.emissive.copy(letterColor.value).multiplyScalar(pull * mix(glow.value * 0.16, 0.5, look.uniforms.uDay.value as number));

@@ -11,9 +11,9 @@
     // Set the theme before the first paint, so the page never flashes the wrong one.
     // Every site on hahalaa.github.io shares this storage, so the key names this site and only its own values count.
     (function () {
-      var t = /night|afternoon/.exec(location.hash) || [];
+      var t = (/\/(night|afternoon|spring)\b/.exec(location.hash) || []).slice(1);
       try { t = t[0] || (/^(night|afternoon)$/.exec(localStorage.getItem('all-the-way-down:theme')) || [])[0]; } catch (e) { t = t[0]; }
-      t = document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: light)').matches ? 'afternoon' : 'night');
+      t = document.documentElement.dataset.theme = (t === 'spring' ? 'afternoon' : t) || (matchMedia('(prefers-color-scheme: light)').matches ? 'afternoon' : 'night');
       // Ask for the picture of the desk now, or it would wait for the script. The widths are where `shapeOf` in src/content/desk.ts changes its answer.
       document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'image', href: '%BASE_URL%desk/' + (innerWidth > (innerWidth > innerHeight ? 1100 : 646) ? 'wide' : 'tall') + '-' + t + '.webp' }));
     })();

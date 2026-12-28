@@ -47,18 +47,18 @@ export function buildRace(site: Site): Race {
           const line = Math.floor(n / PER_LINE), own = n === now?.n;
           tiles.set(from + n, {
             at: [left + ((n % COLUMNS) + 0.5) * T, y0 - Math.floor(n / COLUMNS) * ROW, own ? 0.02 : 0], glyph: glyph(n),
-            lit: own ? 1 : line === coming ? 0.75 : slots.includes(line) ? 0.4 : 0, letter: own ? 1 : 0, fade: read.has(n) && !own ? 0.75 : 0,
+            mute: !own, lit: own ? 1 : line === coming ? 0.75 : slots.includes(line) ? 0.4 : 0, letter: own ? 1 : 0, fade: read.has(n) && !own ? 0.75 : 0,
           });
         }
         for (let s = 0; s < MOST; s++) for (let k = 0; k < PER_LINE; k++) {
           const arriving = s === now?.slot && coming >= 0, line = arriving ? coming : slots[s], n = line * PER_LINE + k, own = !arriving && n === now?.n;
           tiles.set(from + ROWS * COLUMNS + s * PER_LINE + k, {
             at: [left + GRID + GAP + (k + 0.5) * T, y0 - s * ROW, 0], glyph: line === undefined ? 0 : glyph(n), fade: line === undefined ? 0.6 : 0,
-            lit: own ? 1 : line === undefined ? 0 : 0.4, letter: own ? 1 : 0, size: s < room ? (arriving ? 0.35 + 0.65 * along : 1) : 0,
+            mute: true, lit: own ? 1 : line === undefined ? 0 : 0.4, letter: own ? 1 : 0, size: s < room ? (arriving ? 0.35 + 0.65 * along : 1) : 0,
           });
         }
         const text = String(Math.round(Math.min(ns, reads.at(-1)!.to))).padStart(DIGITS);
-        for (let i = 0; i < DIGITS; i++) tiles.set(from + EACH - DIGITS + i, { at: [left + GRID + GAP + (i + 0.5) * T, top(half) - 0.055, 0], glyph: text.charCodeAt(i) - 32 ? text.charCodeAt(i) : 0, lit: at === reads.length ? 0.8 : 0, size: 1 });
+        for (let i = 0; i < DIGITS; i++) tiles.set(from + EACH - DIGITS + i, { at: [left + GRID + GAP + (i + 0.5) * T, top(half) - 0.055, 0], glyph: text.charCodeAt(i) - 32 ? text.charCodeAt(i) : 0, lit: at === reads.length ? 0.8 : 0, mute: true });
       });
     },
   }), {
