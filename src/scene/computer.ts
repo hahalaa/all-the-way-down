@@ -3,11 +3,13 @@
  * everything on it sits in board coordinates: x towards the front of the case, y up, z out towards the glass.
  */
 import * as THREE from 'three';
-import { dataColor, mats, mix, onTheme, printed, signal } from './look';
+import { dataColor, mats, mix, onTheme, printed, signal, theme } from './look';
 import { bake, box, breathe, BLUE, canvas, copies, GREEN, mesh, MONO, put, ramp, RED, rod, seeded, sheet, tube, unitBox, type Spot, type V3 } from './kit';
 
 const BOARD = { w: 2.44, h: 3.05 };
 export const CPU: V3 = [0.98, 2.12, 0];
+/** Where the graphics card sits in its slot. */
+export const CARD: V3 = [-0.02, 1.2, 0.06];
 export const STICKS = [1.64, 1.82];
 /** `z` is where it sits in its slot, and `out` how far it is pulled to leave it. */
 export const STICK = { w: 1.3335, h: 0.3125, y: 2.13, z: 0.06, out: 0.9 };
@@ -310,11 +312,13 @@ export function memoryStick(): { group: THREE.Group; chips: THREE.Mesh[] } {
   return { group: g, chips };
 }
 
+/** The card in three layers: a plate on its back, the board, and the cooler, which lifts off for a closer look. */
 function graphicsCard(): THREE.Group {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), board = put(g, new THREE.Group()), cooler = put(g, new THREE.Group());
+  Object.assign(g.userData, { board, cooler });
   // Board coordinates: x along the card, y through its thickness (fans face down), z out from the motherboard.
   const len = 2.75, deep = 1.25;
-  box(g, mats.substrate, [len / 2, 0, deep / 2 + 0.05], [len, 0.016, deep]);
+  box(board, mats.substrate, [len / 2, 0, deep / 2 + 0.05], [len, 0.016, deep]);
   const back = printed(canvas(2048, 930, (c) => {
     c.fillStyle = 'rgba(255,0,0,.5)';
     for (let i = 0; i < 26; i++) c.fillRect(1280 + i * 24, 120, 9, 690);
@@ -327,19 +331,19 @@ function graphicsCard(): THREE.Group {
   // Fin stack, visible from the side, inside a frame.
   const fins: Spot[] = [];
   for (let i = 0; i < 150; i++) fins.push({ at: [0.12 + i * 0.0168, -0.16, deep / 2 + 0.05], size: [0.0045, 0.25, deep * 0.93] });
-  copies(g, unitBox, mats.aluminium, fins);
-  for (const z of [0.4, 0.62, 0.84, 1.06]) rod(g, mats.copper, [len / 2, -0.12, z], 0.03, len * 0.93, [0, 0, Math.PI / 2], 14);
-  for (const y of [-0.045, -0.3]) box(g, mats.shroud, [len / 2, y, deep + 0.055], [len, y > -0.1 ? 0.06 : 0.1, 0.04], 0.015);
-  for (const x of [0.03, len * 0.34, len * 0.67, len - 0.03]) box(g, mats.shroud, [x, -0.17, deep + 0.05], [0.07, 0.3, 0.05], 0.014, [0, 0, 0.25]);
-  box(g, mats.shroud, [len / 2, -0.35, deep / 2 + 0.05], [len, 0.05, deep], 0.02);
-  const fans = [0.5, 1.37, 2.24].map((x) => fan(g, [x, -0.385, deep / 2 + 0.05], 0.86, [Math.PI / 2, 0, 0], 0.09));
+  copies(cooler, unitBox, mats.aluminium, fins);
+  for (const z of [0.4, 0.62, 0.84, 1.06]) rod(cooler, mats.copper, [len / 2, -0.12, z], 0.03, len * 0.93, [0, 0, Math.PI / 2], 14);
+  for (const y of [-0.045, -0.3]) box(cooler, mats.shroud, [len / 2, y, deep + 0.055], [len, y > -0.1 ? 0.06 : 0.1, 0.04], 0.015);
+  for (const x of [0.03, len * 0.34, len * 0.67, len - 0.03]) box(cooler, mats.shroud, [x, -0.17, deep + 0.05], [0.07, 0.3, 0.05], 0.014, [0, 0, 0.25]);
+  box(cooler, mats.shroud, [len / 2, -0.35, deep / 2 + 0.05], [len, 0.05, deep], 0.02);
+  const fans = [0.5, 1.37, 2.24].map((x) => fan(cooler, [x, -0.385, deep / 2 + 0.05], 0.86, [Math.PI / 2, 0, 0], 0.09));
   g.userData.fans = fans;
   // Metal bracket at the back of the case, contacts, and the power plug.
-  box(g, mats.steel, [-0.02, -0.14, 0.68], [0.02, 0.42, 1.28]);
+  box(board, mats.steel, [-0.02, -0.14, 0.68], [0.02, 0.42, 1.28]);
   const pins: Spot[] = [];
   for (let i = 0; i < 82; i++) pins.push({ at: [0.575 + i * 0.0104, 0, 0.03], size: [0.007, 0.018, 0.045] });
-  copies(g, unitBox, mats.gold, pins);
-  box(g, mats.plastic, [1.95, 0.0, deep + 0.09], [0.2, 0.09, 0.1], 0.008);
+  copies(board, unitBox, mats.gold, pins);
+  box(board, mats.plastic, [1.95, 0.0, deep + 0.09], [0.2, 0.09, 0.1], 0.008);
   return g;
 }
 
@@ -381,7 +385,6 @@ function cables(inside: THREE.Object3D): void {
 }
 
 const lightStrip = new THREE.MeshBasicMaterial();
-onTheme((t) => lightStrip.color.setRGB(mix(3.2, 0.9, t), mix(3.6, 0.85, t), mix(4.4, 0.7, t)));
 
 export async function buildComputer() {
   const group = new THREE.Group();
@@ -495,7 +498,7 @@ export async function buildComputer() {
   });
   pieces['memory-stick'] = sticks[1].group;
   pieces.stick = sticks[0].group;
-  const card = (pieces['graphics-card'] = put(inside, graphicsCard(), [-0.02, 1.2, 0.06]));
+  const card = (pieces['graphics-card'] = put(inside, graphicsCard(), CARD));
 
   await breathe();
   // --- The case
@@ -554,10 +557,20 @@ export async function buildComputer() {
   for (const p of [shell, ...loose]) bake(p);
   const strip = box(roof, lightStrip, [mx + 0.1, Y1 - 0.045, Z1 - 0.16], [3.4, 0.02, 0.03]);
   strip.castShadow = false;
+  const lamps: [THREE.PointLight, number][] = [];
   [[0.7, 3.2, 2.2, 1.5], [3.0, 2.6, 1.9, 1.1], [1.5, -0.1, 1.7, 0.7]].forEach(([x, y, z, k], i) => {
     const l = put(group, new THREE.PointLight(i === 1 ? '#ffc48a' : '#c4d6ff', 1, 9, 1.5), [x, y, z]);
-    onTheme((t) => (l.intensity = k * mix(8, 0.35, t)));
+    lamps.push([l, k]);
   });
+  /** The lights inside the case, from 0 without power to 1. */
+  let bright = 1;
+  const light = (power = bright) => {
+    bright = power;
+    const { t } = theme;
+    lightStrip.color.setRGB(mix(3.2, 0.9, t), mix(3.6, 0.85, t), mix(4.4, 0.7, t)).multiplyScalar(mix(0.02, 1, power));
+    for (const [l, k] of lamps) l.intensity = k * mix(8, 0.35, t) * mix(0.12, 1, power);
+  };
+  onTheme(() => light());
 
   // --- The glass side, hinged at the back edge
   const door = put(group, new THREE.Group(), [X0 + 0.02, my, Z1 + 0.02]);
@@ -597,5 +610,5 @@ export async function buildComputer() {
   // Parts without a name that look like something a name could belong to: two drive covers, the battery and the card slots at the back.
   const others = [block(2.91, 1.12, -0.06, 3.53, 1.98, 0.03), block(2.91, 0.07, -0.06, 3.53, 0.93, 0.03), block(1.18, 0.13, 0, 1.42, 0.37, 0.06), block(-0.2, -0.1, 0.1, -0.16, 1.25, 1.3)];
 
-  return { group, inside, pieces, outlines, others, cooler: cool, sticks, card, door, clearPane, paths, fans: [...fans, ...(cool.userData.fans as THREE.Object3D[]), ...(card.userData.fans as THREE.Object3D[])] };
+  return { group, inside, light, pieces, outlines, others, cooler: cool, sticks, card, door, clearPane, paths, fans: [...fans, ...(cool.userData.fans as THREE.Object3D[]), ...(card.userData.fans as THREE.Object3D[])] };
 }

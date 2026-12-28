@@ -7,7 +7,7 @@
 - `requestAnimationFrame` timings mean little on a busy machine. Check the load average first and use `EXT_disjoint_timer_query_webgl2` for GPU time.
 - Replacing the caption removes the button that had keyboard focus. Focus moves to the new heading, which also makes screen readers announce the stop.
 - three.js 0.188 deprecates `PCFSoftShadowMap` and names the thin-film range `iridescenceThicknessMinimum` and `iridescenceThicknessMaximum`.
-- Linux runners on GitHub have no graphics chip, so each 3D frame is drawn in software and takes seconds. The browser tests run on `macos-latest`, which has one. That machine can queue for over ten minutes, so publishing does not wait for it: run `npm test` before every push.
+- Linux runners on GitHub have no graphics chip, so each 3D frame is drawn in software and takes seconds. The browser tests run on `macos-latest`, which has one. That machine can queue for over ten minutes. Publishing waits for it, so that a failing test never reaches the site.
 - `--use-angle=swiftshader` hides the missing chip from `failIfMajorPerformanceCaveat`. Use `--disable-gpu --enable-unsafe-swiftshader` to see what a computer without one shows.
 - A transparent surface that writes depth hides whatever is drawn after it. The thin oxide under the gate hid every electron in the channel until it stopped writing depth.
 - Ink colours are mixed in linear light, where a 20% tint over a dark card is already bright. At night `printed` makes faint ink fainter, or white words on a tinted band drop to 2:1 contrast.
@@ -37,3 +37,6 @@
 - A camera flight that waits for scrolling needs a timer from the moment it starts. Someone who stops scrolling at that moment sends no further event, and the picture hangs just off its old place.
 - In a browser test, a page's heading changes one frame before the camera sets off, so names from the last place are still there. Wait until the picture has stayed still, or the test reads the wrong dot.
 - A `details` element reports `toggle` a moment after it opens. Anything typed in between is lost, so fill and focus it in the same step as opening it.
+- When a flight passes several small worlds, blend them from the outside in. Listing them in the order of the flight swapped the whole picture on the first frame when it started in the inner one.
+- Do not swap a part for a more detailed copy of itself. The visitor sees the swap, even mid-flight. Keep the part, and take its layers off.
+- When the graphics chip is full, macOS holds single frames back for 100 or 200 ms, so a scene that takes 14 ms can still show long freezes. Shadows were the cheapest thing to save: drawing them every other frame, and once for a scene in which nothing moves, cannot be seen.

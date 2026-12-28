@@ -1,6 +1,7 @@
 /** Looking around freely: a page for each part, the whole computer taken apart, the search, and scrolling from one part into the next. */
 import { PAGE } from './content/playground';
 import { STOPS } from './content/stops';
+import { QUESTIONS } from './content/what-if';
 import { GROUPS, outward, PARTS, search, within } from './parts';
 import type { Room, Shell } from './rooms';
 import type { Director } from './scene/journey';
@@ -14,9 +15,14 @@ export const isPart = (place: string) => place.startsWith('part-') && PARTS.has(
 
 /** Other words for the stops of the story and the pages beyond it, for the search. */
 const ALSO: Record<string, string> = {
+  ...Object.fromEntries(QUESTIONS.map((q) => [q.id, q.also])),
   key: 'press bounce contact usb report code',
   system: 'interrupt thread scheduler app window queue os kernel',
-  processor: 'code machine binary bits opcode fetch decode execute program',
+  code: 'source compiler machine binary bits opcode instruction program risc-v ascii number',
+  processor: 'fetch decode execute instruction add',
+  gates: 'nand logic boolean adder latch carry binary',
+  atoms: 'silicon electron atom field crystal channel',
+  graphics: 'gpu shader picture draw tile frame buffer parallel ai',
   heap: 'heap stack allocate copy pointer object string',
   lens: 'virtual memory page table address translation physical process',
   cells: 'bit byte capacitor dram refresh',
@@ -24,7 +30,7 @@ const ALSO: Record<string, string> = {
   playground: 'memory leak malloc free allocate pointer frame call return overflow gap fragmentation',
   apart: 'explode taken apart open list all parts',
 };
-const spots = [...STOPS.map((s) => ({ to: s.id, name: s.title })), { to: 'playground', name: PAGE.title }, { to: 'apart', name: INSIDE }].flatMap((p) => (ALSO[p.to] ? [{ ...p, words: `${p.name} ${ALSO[p.to]}`.toLowerCase() }] : []));
+const spots = [...STOPS.map((s) => ({ to: s.id, name: s.title })), { to: 'playground', name: PAGE.title }, { to: 'apart', name: INSIDE }, ...QUESTIONS.map((q) => ({ to: q.id, name: q.title }))].flatMap((p) => (ALSO[p.to] ? [{ ...p, words: `${p.name} ${ALSO[p.to]}`.toLowerCase() }] : []));
 
 /** A search box with what it finds below it. `go` gets the place that was chosen. */
 export function finder(go: (place: string) => void): HTMLElement {
@@ -56,7 +62,7 @@ const lens = (shell: Shell) => {
   b.setAttribute('aria-pressed', String(reading.lens));
   return b;
 };
-const names = (shell: Shell, ids: string[]) => el('div', { className: 'chips' }, ...ids.map((id) => button(PARTS.get(id)!.name, () => shell.travel(page(id)), 'chip')));
+export const names = (shell: Shell, ids: string[]) => el('div', { className: 'chips' }, ...ids.map((id) => button(PARTS.get(id)!.name, () => shell.travel(page(id)), 'chip')));
 
 /** The parts whose names fit in the picture now: this one, what is in it, and what is next to it. Those hidden behind something are left out. */
 function near(d: Director, id: string | undefined, most: number): string[] {
@@ -140,7 +146,7 @@ export function partPage(shell: Shell, place: string): Room {
     title: p.name, scene: p.scene ?? place, focus: p, ...explorer(shell, id),
     draw() {
       const { more } = p, kids = within(id), d = shell.director();
-      const path = el('nav', { className: 'path', ariaLabel: 'Where this is' }, ...up.map((k) => button(PARTS.get(k)!.name, () => shell.travel(page(k)), 'plain')));
+      const path = el('nav', { className: 'path', ariaLabel: 'Where this is' }, ...up.slice(-4).map((k) => button(PARTS.get(k)!.name, () => shell.travel(page(k)), 'plain')));
       const take = button(out() ? 'Put it back' : 'Take it out', () => {
         d!.hold(out() ? undefined : id, calm.matches);
         shell.redraw();

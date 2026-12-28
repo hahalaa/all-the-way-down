@@ -5,7 +5,6 @@ import { breathe, clamp, groupBy, ramp } from './kit';
 import { Post } from './post';
 import { FOV, HALF_VIEW, type Free } from '../content/desk';
 
-type WorldName = 'desk' | 'switch' | 'cells';
 
 /** A place at its own scale. The anchor says where it sits inside the desk world, and how small it is there. */
 export type World = {
@@ -13,11 +12,15 @@ export type World = {
   anchor: { at: THREE.Vector3; turn: THREE.Quaternion; scale: number };
   /** Distance (in this world's own units) at which it starts to appear, and at which it has fully arrived. */
   near: [number, number];
+  /** The small world it lies inside, if it is not the desk's. */
+  within?: string;
+  /** Only there on a flight that starts or ends in it. Other flights pass through its place without it. */
+  aside?: boolean;
 };
 
 /** Where to look from. The camera backs off until a `w` by `h` frame fits the free part of the window. */
 export type Shot = {
-  world: WorldName;
+  world: string;
   at: THREE.Vector3;
   yaw: number;
   pitch: number;
@@ -46,7 +49,7 @@ class Surroundings {
   private target: THREE.WebGLRenderTarget | undefined;
   private done = -1;
   private pmrem: THREE.PMREMGenerator;
-  constructor(private renderer: THREE.WebGLRenderer, private worlds: World[]) {
+  constructor(private renderer: THREE.WebGLRenderer, private worlds: Record<string, World>) {
     this.pmrem = new THREE.PMREMGenerator(renderer);
     const panel = (night: [string, number], day: [string, number], at: [number, number, number], size: [number, number, number], side: THREE.Side = THREE.FrontSide) => {
       const m = new THREE.MeshBasicMaterial({ side });
@@ -93,10 +96,14 @@ class Surroundings {
     spare.dispose();
     this.refresh();
   }
+  /** Light a world that arrived later. */
+  light(w: World): void {
+    w.scene.environment = this.target!.texture;
+  }
   private paint(): void {
     const old = this.target;
     this.target = this.pmrem.fromScene(this.scene, 0.02);
-    for (const w of this.worlds) w.scene.environment = this.target.texture;
+    for (const w of Object.values(this.worlds)) w.scene.environment = this.target.texture;
     old?.dispose();
   }
   /** Repainting the reflections costs a few milliseconds, so it happens in steps while the light changes. */
@@ -121,6 +128,9 @@ export class Stage {
   private clock = 0;
   private length = 0;
   private shot: Shot | undefined;
+  /** The worlds this flight starts and ends in, and where the camera changes from a world that stands aside to the one inside it. */
+  private ends = new Set<string>();
+  private change: [number, number] | undefined;
   private free: Free = { x: 0, y: 0, w: 1, h: 1 };
   /** How far the visitor has turned the view by hand. */
   readonly look = { yaw: 0, pitch: 0, zoom: 0 };
@@ -137,12 +147,14 @@ export class Stage {
   /** Set when nothing that casts a shadow is moving, so the shadows can be kept. */
   still = false;
   private lightAt = -1;
-  private moving = true;
+  /** Whether this frame draws the shadows, and whether they have fallen behind since they were drawn. */
+  private moving = false;
+  private owed = true;
   private queued: WebGLSync[] = [];
   private centre = new THREE.Vector2();
   private gl: WebGL2RenderingContext;
 
-  constructor(canvas: HTMLCanvasElement, private worlds: Record<WorldName, World>, private quality: Quality) {
+  constructor(canvas: HTMLCanvasElement, private worlds: Record<string, World>, private quality: Quality) {
     // Without a working graphics chip this fails, and the visitor gets the illustrated page instead of a slideshow.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, failIfMajorPerformanceCaveat: true });
     this.gl = this.renderer.getContext() as WebGL2RenderingContext;
@@ -151,7 +163,7 @@ export class Stage {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.post = new Post(this.renderer, 4);
-    this.around = new Surroundings(this.renderer, Object.values(worlds));
+    this.around = new Surroundings(this.renderer, worlds);
     this.key.castShadow = true;
     this.key.shadow.mapSize.set(quality.fine ? 2048 : 1024, quality.fine ? 2048 : 1024);
     this.key.shadow.bias = -0.0012;
@@ -253,19 +265,29 @@ export class Stage {
 
   /** Fly to a shot. `seconds` of 0 cuts there at once; `calm` dissolves instead of moving. Returns the flight time. */
   go(s: Shot, seconds: number, calm = false): number {
+    const was = this.shot, to = this.solve(s), outer = this.worlds[s.world].aside ? s : was, inner = outer === s ? was : s;
+    if (!this.length) this.ends = new Set([was?.world ?? 'desk']);
+    this.ends.add(s.world);
+    // Halfway between the two, whatever the shape of the window makes of their distances.
+    if (outer && inner && this.worlds[outer.world].aside && inner.world !== outer.world) {
+      // A world inside the inner one starts to appear only once that one has fully arrived.
+      const { near, within, anchor } = this.worlds[inner.world];
+      this.change = [this.solve(outer).dist * 0.8, within ? near[0] * anchor.scale : this.solve(inner).dist * 1.2];
+    }
     this.shot = s;
     this.look.yaw = this.look.pitch = this.look.zoom = 0;
-    const to = this.solve(s);
     this.dissolve = 0;
     if (seconds && calm) this.hold();
     if (!seconds || calm) {
-      // Nothing flies, so the kept shadows have to be drawn again.
+      // Nothing flies, so the kept shadows have to be drawn again, and in the very next frame.
       this.lightAt = -1;
+      this.moving = false;
       Object.assign(this.eased, this.look);
       this.pose = this.to = to;
       this.centre = this.middle();
       this.aim();
       this.length = 0;
+      this.ends = new Set([s.world]);
       return calm && seconds ? 0.7 : 0;
     }
     this.from = this.pose;
@@ -399,6 +421,12 @@ export class Stage {
     }
   }
 
+  /** Add a small world to the others. */
+  enter(name: string, w: World): void {
+    this.worlds[name] = w;
+    this.around.light(w);
+  }
+
   /**
    * Get something new ready while the live picture carries on: compile what it needs, then draw each piece once into a single pixel.
    * It works between frames and waits out every flight, so that no frame is late because of it.
@@ -459,6 +487,7 @@ export class Stage {
     this.shot = s;
     this.pose = this.to = this.solve(s);
     this.length = 0;
+    this.ends = new Set([s.world]);
   }
 
   /** `dt` moves the flight, and may run backwards. `real` is the time since the last frame. */
@@ -503,6 +532,7 @@ export class Stage {
     if (x >= 1) {
       this.length = 0;
       this.pose = b;
+      this.ends = new Set([this.shot!.world]);
     }
   }
 
@@ -547,18 +577,34 @@ export class Stage {
     this.key.shadow.normalBias = reach * 0.006;
   }
 
+  /** The small worlds on the way, from the outside in. */
+  private path(): Set<World> {
+    const all = new Set<World>();
+    for (const end of this.ends) {
+      const chain: World[] = [];
+      for (let name: string | undefined = end; name && name !== 'desk'; name = this.worlds[name].within) if (!this.worlds[name].aside || this.ends.has(name)) chain.unshift(this.worlds[name]);
+      for (const w of chain) all.add(w);
+    }
+    // The flight may start in the inner one of two.
+    return new Set([...all].sort((a, b) => Number(!!b.aside) - Number(!!a.aside)));
+  }
+
   private draw(p: Pose, to: THREE.WebGLRenderTarget): { cam: THREE.PerspectiveCamera; focus: number; mix: number; effects: number; second: THREE.Texture | null } {
     const { desk } = this.worlds;
-    let main = desk, blend = 0, effects = 1, inner: World | undefined;
-    for (const w of [this.worlds.switch, this.worlds.cells]) {
-      const d = p.at.distanceTo(w.anchor.at) / w.anchor.scale + p.dist / w.anchor.scale;
-      const k = clamp((Math.log(d) - Math.log(w.near[0])) / (Math.log(w.near[1]) - Math.log(w.near[0])));
-      if (k > 0) {
-        inner = w;
-        blend = k;
-        // Contact shadows and focus blur fade out with the outer world and back in once the inner one has the picture.
-        effects = k < 1 ? 1 - k : clamp(Math.log(w.near[1] / d) / Math.log(3));
+    let main = desk, blend = 0, effects = 1, inner: World | undefined, outer: World | undefined;
+    for (const w of this.path()) {
+      const d = (p.at.distanceTo(w.anchor.at) + p.dist) / w.anchor.scale;
+      const [far, near] = outer?.aside && this.change ? this.change.map((x) => x / w.anchor.scale) : w.near;
+      const k = clamp((Math.log(d) - Math.log(far)) / (Math.log(near) - Math.log(far)));
+      if (k <= 0) continue;
+      // Contact shadows and focus blur fade out with the outer world and back in once the inner one has the picture.
+      if (k < 1) {
+        [inner, blend] = [w, k];
+        effects *= 1 - k;
+        break;
       }
+      main = outer = w;
+      effects = clamp(Math.log(near / d) / Math.log(3));
     }
     let second: THREE.Texture | null = null;
     const paint = (w: World, cam: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget) => {
@@ -570,8 +616,7 @@ export class Stage {
       this.renderer.render(w.scene, cam);
       return d;
     };
-    if (inner && blend >= 1) main = inner;
-    else if (inner && to === this.post.a) {
+    if (inner && to === this.post.a) {
       paint(inner, this.child, this.post.b);
       second = this.post.b.texture;
     }
@@ -583,7 +628,10 @@ export class Stage {
     this.advance(dt, real);
     this.around.refresh();
     this.renderer.info.reset();
-    this.moving = !this.still || this.flying || this.lightAt !== theme.t;
+    // Every other frame is enough: a shadow one frame late cannot be seen, and drawing them takes a fifth of the graphics chip's time.
+    this.owed ||= !this.still || this.flying || this.lightAt !== theme.t;
+    this.moving = this.owed && !this.moving;
+    if (this.moving) this.owed = false;
     this.lightAt = theme.t;
     const u = this.post.finalPass.uniforms;
     const r = this.draw(this.pose, this.post.a);

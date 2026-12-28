@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { assemble, Cpu } from '../src/model/riscv';
 import { addressOf, home, PAGE, PhysicalMemory } from '../src/model/memory';
 import { Heap } from '../src/model/heap';
-import { addBits, conduction, fullAdder, nand } from '../src/model/logic';
-import { System } from '../src/model/system';
+import { addBits, conduction, fullAdder, nand, settle, still } from '../src/model/logic';
+import { KEYS, System } from '../src/model/system';
 import { CLAIMS } from '../src/content/claims';
 import { PARTS } from '../src/parts';
 import { PAGE as PLAYGROUND } from '../src/content/playground';
 import { STOPS } from '../src/content/stops';
+import { QUESTIONS } from '../src/content/what-if';
 import { NotesApp, REGIONS, takeJourney } from '../src/model/app';
 
 const LETTERS = [...'abcdefghijklmnopqrstuvwxyz'];
@@ -95,6 +96,15 @@ describe('memory', () => {
 });
 
 describe('logic', () => {
+  it('keeps a bit in the loop of gates until it is told to store another', () => {
+    for (const bit of [0, 1]) for (const kept of [0, 1]) {
+      const held = settle({ ...still(kept), a: bit });
+      expect([held.sum, held.bit]).toEqual([bit, kept]);
+      const stored = settle({ ...held, store: 1 });
+      expect(stored.bit).toBe(bit);
+      expect(settle({ ...settle({ ...stored, store: 0 }), a: 1 - bit }).bit).toBe(bit);
+    }
+  });
   it('builds NAND and addition from switches', () => {
     expect([nand(0, 0), nand(0, 1), nand(1, 0), nand(1, 1)]).toEqual([1, 1, 1, 0]);
     for (let i = 0; i < 8; i++) {
@@ -164,17 +174,23 @@ describe('one key press', () => {
 
 describe('sources', () => {
   it('gives every claim in the journey a checked source, and lists none that is unused', () => {
-    const used = new Set([...STOPS, PLAYGROUND, ...PARTS.values()].flatMap((s) => s.claims));
+    const used = new Set([...STOPS, PLAYGROUND, ...QUESTIONS, ...PARTS.values()].flatMap((s) => s.claims));
     expect([...used].sort()).toEqual(Object.keys(CLAIMS).sort());
     for (const c of Object.values(CLAIMS)) {
       expect(c.sources.length).toBeGreaterThan(0);
       for (const s of c.sources) expect(s.url).toMatch(/^https:\/\//);
     }
   });
-  it('tells the same story as the model, for every letter', () => {
-    for (const letter of 'abcdefghijklmnopqrstuvwxyz') {
+  it('tells the same story as the model, for every key', () => {
+    expect([...KEYS.keys()].filter((k) => !/[a-z]/.test(k)).length).toBeGreaterThanOrEqual(20);
+    for (const letter of KEYS.keys()) {
       const j = takeJourney(letter), all = STOPS.map((s) => [...s.text(j), s.fine(j), s.picture(j)].join(' ')).join(' ');
       expect(all).toContain(`key number ${j.key}`);
+      // Only letters change. The app compares anything else and leaves it alone.
+      expect(j.after).toBe(/[a-z]/.test(letter) ? j.before - 32 : j.before);
+      expect(j.lines.includes(3)).toBe(j.changes);
+      expect((j.before >> j.column) & 1).toBe(1);
+      expect(j.text).toBe(`ALL THE WAY DOWN${j.capital}`);
       expect(all).toContain(`0x${j.pa.toString(16).toUpperCase()}`);
       expect(all).not.toMatch(/undefined|NaN/);
     }

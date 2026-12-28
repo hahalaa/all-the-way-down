@@ -219,7 +219,7 @@ export function buildProcessor(parent: THREE.Object3D, at: V3) {
   const drawCard = (j: Journey, landscape: boolean) => {
     card?.remove();
     const w = landscape ? 0.036 : 0.044, h = landscape ? 0.03 : 0.0175;
-    const bits = j.instruction.word.toString(2).padStart(32, '0');
+    const bits = j.instruction.word.toString(2).padStart(32, '0'), doing = j.changes ? 'take 32 away from your letter' : 'jump if your key is below 97';
     // Drawn in millimetres.
     card = new Card(face, w, h, 26000, (c) => {
       const line = (t: string, x: number, y: number, size: number, ink: string, font = MONO) => {
@@ -232,16 +232,16 @@ export function buildProcessor(parent: THREE.Object3D, at: V3) {
         c.strokeText(t, x, y);
       };
       if (landscape) {
-        line('This line of code', 0.2, 0.4, 0.2, '#00f', SANS);
-        line('letter = letter - 32', 0.2, 0.68, 0.255, '#0f0');
-        line('becomes this instruction', 0.2, 1.14, 0.2, '#00f', SANS);
-        line('addi a0, a0, -32', 0.2, 1.45, 0.3, '#0f0');
-        line('stored as these 32 bits', 0.2, 1.91, 0.2, '#00f', SANS);
+        line('This instruction', 0.2, 0.4, 0.2, '#00f', SANS);
+        line(j.instruction.text, 0.2, 0.71, 0.29, '#0f0');
+        line('tells the core to', 0.2, 1.14, 0.2, '#00f', SANS);
+        line(doing, 0.2, 1.43, 0.25, '#0f0', SANS);
+        line('and is these 32 bits', 0.2, 1.91, 0.2, '#00f', SANS);
         line(bits.slice(0, 16), 0.2, 2.22, 0.29, '#0f0');
         line(bits.slice(16), 0.2, 2.56, 0.29, '#0f0');
       } else {
-        line('letter = letter - 32', 0.2, 0.38, 0.27, '#0f0');
-        line('addi a0, a0, -32', 0.2, 0.83, 0.33, '#0f0');
+        line(j.instruction.text, 0.2, 0.42, 0.33, '#0f0');
+        line(doing, 0.2, 0.83, 0.28, '#0f0', SANS);
         line(bits.slice(0, 16), 0.2, 1.2, 0.31, '#0f0');
         line(bits.slice(16), 0.2, 1.54, 0.31, '#0f0');
       }

@@ -15,8 +15,8 @@ export class System {
   readonly programs: Program[];
   /** The programs ready to run, longest wait first. */
   private queue: Program[] = [];
-  constructor(readonly cores = 4) {
-    this.programs = NAMES.map(([name, waitingFor]) => ({ name, waitingFor, state: waitingFor ? 'waiting' : 'ready', core: -1 }));
+  constructor(readonly cores = 4, names = NAMES) {
+    this.programs = names.map(([name, waitingFor]) => ({ name, waitingFor, state: waitingFor ? 'waiting' : 'ready', core: -1 }));
     this.queue = this.programs.filter((p) => p.state === 'ready');
     this.fill();
   }
@@ -40,6 +40,12 @@ export class System {
     }
     this.fill();
   }
+  /** The program on this core has nothing left to do until something happens. */
+  sleep(core: number): void {
+    const p = this.on(core);
+    if (p) Object.assign(p, { state: 'waiting', core: -1 });
+    this.fill();
+  }
   /** What a program was waiting for has happened, so it goes to the front of the queue. */
   wake(waitingFor: string): Program[] {
     const woken = this.programs.filter((p) => p.state === 'waiting' && p.waitingFor === waitingFor);
@@ -49,7 +55,14 @@ export class System {
   }
 }
 
-/** Keyboards report a key's position number, not a letter. These are the USB numbers for the letter keys. */
-export const keyNumber = (letter: string): number => 4 + letter.charCodeAt(0) - 97;
-/** The driver's job: turn that number back into a letter, using the keyboard layout. */
-export const driver = (key: number): string => String.fromCharCode(97 + key - 4);
+/** Keyboards report a key's position number, not a letter. These are the USB numbers for the keys that start the journey, as runs of neighbours. */
+const RUNS: [number, string][] = [[4, 'abcdefghijklmnopqrstuvwxyz1234567890'], [45, '-=[]\\'], [51, ";'`,."]];
+export const KEYS: ReadonlyMap<string, number> = new Map(RUNS.flatMap(([from, run]) => [...run].map((c, i) => [c, from + i] as const)));
+const BACK = new Map([...KEYS].map(([c, n]) => [n, c]));
+export const keyNumber = (char: string): number => {
+  const key = KEYS.get(char);
+  if (key === undefined) throw new Error(`${char} is not a key of this journey`);
+  return key;
+};
+/** The driver's job: turn that number back into a character, using the keyboard layout. */
+export const driver = (key: number): string => BACK.get(key)!;

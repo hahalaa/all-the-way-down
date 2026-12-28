@@ -3,8 +3,9 @@
  * into the fin shape used since. Sizes follow a published fin design: 7 nm wide, 46 nm tall, 18 nm gate.
  */
 import * as THREE from 'three';
-import { backdrop, dataColor, glow, letterColor, mix, onTheme, uniformPair } from './look';
+import { dataColor, glow, letterColor, mix, onTheme } from './look';
 import { box, clamp, copies, put, ramp, seeded, unitBox, type Spot, type V3 } from './kit';
+import { fitDots, paint, smallWorld } from './small';
 import { conduction, SUPPLY } from '../model/logic';
 import type { World } from './stage';
 
@@ -99,35 +100,13 @@ export function buildTransistor(clock: { value: number }): World & {
   /** Where each named part is now. */
   outlines(): Record<'gate' | 'source' | 'drain' | 'silicon', THREE.Box3>;
 } {
-  const scene = new THREE.Scene();
-  const fog = new THREE.Fog('#000', 30, 420);
-  scene.fog = fog;
-  backdrop(scene, ['#1a3050', '#edcf9c'], ['#070d18', '#c99d63']);
-  const air = uniformPair('#1a3050', '#edcf9c');
-  onTheme(() => fog.color.copy(air.value));
-
-  const sun = new THREE.DirectionalLight();
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 160 });
-  sun.shadow.bias = -0.0008;
-  sun.shadow.normalBias = 0.06;
-  sun.shadow.radius = 5;
-  scene.add(sun, sun.target);
-  const blue = new THREE.Color('#9cbcff').multiplyScalar(1.7), gold = new THREE.Color('#ffd7a0').multiplyScalar(4.4);
-  onTheme((t) => {
-    sun.color.copy(blue).lerp(gold, t);
-    sun.position.set(mix(26, -46, t), mix(52, 34, t), mix(10, 34, t));
+  const scene = smallWorld({
+    low: ['#1a3050', '#edcf9c'], high: ['#070d18', '#c99d63'], fog: [30, 420], reach: 34,
+    night: { at: [26, 52, 10], color: '#9cbcff', power: 1.7 }, day: { at: [-46, 34, 34], color: '#ffd7a0', power: 4.4 },
   });
   const warm = put(scene, new THREE.PointLight('#ffb070', 1, 60, 1.5), [-15, 9, 12]);
   onTheme((t) => (warm.intensity = 320 * (1 - t)));
 
-  const paint = (night: string, day: string, r: number, m: number, extra: THREE.MeshPhysicalMaterialParameters = {}) => {
-    const k = new THREE.MeshPhysicalMaterial({ roughness: r, metalness: m, ...extra });
-    const c = uniformPair(night, day);
-    onTheme(() => k.color.copy(c.value));
-    return k;
-  };
   const silicon = paint('#3a5678', '#a9b795', 0.22, 0.1, { clearcoat: 0.7, clearcoatRoughness: 0.15 });
   const doped = paint('#6a8fb8', '#cf8f4a', 0.3, 0.1, { clearcoat: 0.6, clearcoatRoughness: 0.2 });
   const oxide = paint('#d8ecff', '#fff0cf', 0.08, 0, { transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide });
@@ -218,9 +197,11 @@ export function buildTransistor(clock: { value: number }): World & {
     }
     y += tall * 2.1;
   }
-  copies(crowd, unitBox, far[1], layers).castShadow = false;
+  // The camera is above most of it, so the top is drawn first and the graphics chip can skip what lies under it.
+  const above = copies(crowd, unitBox, far[1], layers.reverse());
+  above.castShadow = false;
   for (const m of far) m.transparent = true;
-  for (const o of crowd.children) o.renderOrder = -1;
+  for (const o of crowd.children) o.renderOrder = o === above ? -1.5 : -1;
 
   // --- Electrons
   const shape = new THREE.BufferGeometry();
@@ -309,9 +290,7 @@ export function buildTransistor(clock: { value: number }): World & {
   metal.depthWrite = false;
   gateWire.material = Object.assign(metal.clone(), { transparent: false, opacity: 1, depthWrite: true, color: metal.color, onBeforeCompile: metal.onBeforeCompile });
 
-  const resize = () => (dots.uniforms.uPx.value = innerHeight * Math.min(devicePixelRatio, 2) * 1.74);
-  addEventListener('resize', resize);
-  resize();
+  fitDots(dots.uniforms.uPx as { value: number });
   const outlines = () => {
     const around = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o, true);
     return { gate: around(gateWire), source: around(plugs[0]), drain: around(plugs[1]), silicon: around(body.mesh) };

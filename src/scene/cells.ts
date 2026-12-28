@@ -3,41 +3,20 @@
  * Real capacitors are 40 or more times taller than they are wide; these are drawn shorter so they fit in view.
  */
 import * as THREE from 'three';
-import { backdrop, dataColor, glow, letterColor, mix, onTheme, uniformPair } from './look';
+import { dataColor, glow, letterColor, mix, onTheme, uniformPair } from './look';
 import { box, copies, put, ramp, rod, seeded, unitBox, type Spot } from './kit';
 import { Tiles } from './paper';
+import { paint, smallWorld } from './small';
 import type { World } from './stage';
 import type { Journey } from '../model/app';
 
 const PITCH = 4.2, TALL = 13, R = 1.35;
 
 export function buildCells(): World & { prepare(j: Journey): void; pose(t: number): void } {
-  const scene = new THREE.Scene();
-  const fog = new THREE.Fog('#000', 60, 420);
-  scene.fog = fog;
-  backdrop(scene, ['#1d3557', '#f0d3a0'], ['#070d18', '#cfa368']);
-  const air = uniformPair('#1d3557', '#f0d3a0');
-  onTheme(() => fog.color.copy(air.value));
-  const sun = new THREE.DirectionalLight();
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 40, bottom: -30, near: 1, far: 200 });
-  sun.shadow.bias = -0.001;
-  sun.shadow.normalBias = 0.08;
-  sun.shadow.radius = 5;
-  scene.add(sun, sun.target);
-  const blue = new THREE.Color('#9cbcff').multiplyScalar(1.5), gold = new THREE.Color('#ffd49a').multiplyScalar(4.6);
-  onTheme((t) => {
-    sun.color.copy(blue).lerp(gold, t);
-    sun.position.set(mix(30, -62, t), mix(60, 38, t), mix(24, 46, t));
+  const scene = smallWorld({
+    low: ['#1d3557', '#f0d3a0'], high: ['#070d18', '#cfa368'], fog: [60, 420], reach: 46,
+    night: { at: [30, 60, 24], color: '#9cbcff', power: 1.5 }, day: { at: [-62, 38, 46], color: '#ffd49a', power: 4.6 },
   });
-
-  const paint = (night: string, day: string, r: number, m: number, extra: THREE.MeshPhysicalMaterialParameters = {}) => {
-    const k = new THREE.MeshPhysicalMaterial({ roughness: r, metalness: m, ...extra });
-    const c = uniformPair(night, day);
-    onTheme(() => k.color.copy(c.value));
-    return k;
-  };
   const rowMetal = paint('#a35c35', '#c27a45', 0.3, 1), silicon = paint('#22364f', '#a9b48c', 0.35, 0.1);
   const post = paint('#33475f', '#ead2a4', 0.32, 0.25), glass = paint('#a9c8ea', '#fff6e2', 0.05, 0, { transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
   const cap = paint('#8497ae', '#c99a5e', 0.3, 0.9);

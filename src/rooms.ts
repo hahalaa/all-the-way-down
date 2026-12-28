@@ -4,9 +4,11 @@ import type { Label } from './scene/exhibit';
 import { apart, isPart, partPage } from './explore';
 import type { Part } from './parts';
 import { playground } from './playground';
+import { WHAT_IF } from './what-if';
 
 export { finder } from './explore';
 export { PARTS } from './parts';
+export { QUESTIONS } from './content/what-if';
 
 export type Shell = {
   /** What this page kept in the link. */
@@ -31,6 +33,8 @@ export type Room = {
   draw(): Node[];
   /** The camera has set off for this page. */
   live?(d: Director): void;
+  /** Runs for every frame, for words that follow the scene. */
+  frame?(d: Director): void;
   /** Names in the picture that lead to other pages, and the one that is chosen. */
   names?(d: Director): Label[];
   choose?(id: string): void;
@@ -42,6 +46,6 @@ export type Room = {
   close?(): void;
 };
 
-const ROOMS: Record<string, (shell: Shell) => Room> = { playground, apart };
+const ROOMS: Record<string, (shell: Shell) => Room> = { playground, apart, ...WHAT_IF };
 export const has = (place: string): boolean => Object.hasOwn(ROOMS, place) || isPart(place);
 export const open = (place: string, shell: Shell): Room => (isPart(place) ? partPage(shell, place) : ROOMS[place](shell));

@@ -52,6 +52,7 @@ again:
   @3
   addi a0, a0, -32
 ready:
+  @0
   addi s0, a0, 0
   @4
   ld a1, 8(sp)
@@ -188,7 +189,14 @@ export class NotesApp {
 export type Journey = {
   key: number;
   letter: string;
+  /** What ends up in the note: the capital, or the same character if it was no letter. */
   capital: string;
+  /** Whether it was a letter. Anything else only gets compared with `a`, and stays as it is. */
+  changes: boolean;
+  /** What the arithmetic unit adds to it: 32 less, or for the comparison, the number of `a` less. */
+  plus: number;
+  /** One bit of it that is 1. For a letter it is the one that changes. */
+  column: number;
   instruction: Word;
   before: number;
   after: number;
@@ -213,13 +221,14 @@ export function takeJourney(pressed: string): Journey {
   const oldNote = app.note.at;
   const blocks = { before: app.heap.blocks(), during: [] as Block[], after: [] as Block[] };
   let passed: Block[] = [];
+  const changes = /[a-z]/.test(letter);
   let sum: { w: Word; before: number; after: number } | undefined;
   const lines: number[] = [];
   app.press(
     letter.charCodeAt(0),
     (w, before) => {
       if (w.line && lines.at(-1) !== w.line) lines.push(w.line);
-      if (w.line === 3 && !sum) sum = { w, before, after: app.cpu.get('a0') };
+      if (!sum && (changes ? w.line === 3 : w.text.startsWith('blt'))) sum = { w, before, after: app.cpu.get('a0') };
     },
     (what, _at, skipped) => {
       if (what === 'allocate') {
@@ -228,14 +237,14 @@ export function takeJourney(pressed: string): Journey {
       }
     },
   );
-  if (!sum) throw new Error(`${pressed} is not a lowercase letter`);
+  if (!sum) throw new Error('The app never looked at the key');
   blocks.after = app.heap.blocks();
   const n = app.note;
   const va = n.at + n.length - 1;
   const { pa, walk } = app.space.translate(va);
   return {
     key, letter, capital: String.fromCharCode(sum.after), instruction: sum.w, before: sum.before, after: sum.after,
-    lines, blocks, oldNote, newNote: n.at, passed,
+    changes, plus: changes ? -32 : -97, column: sum.before & 32 ? 5 : 6, lines, blocks, oldNote, newNote: n.at, passed,
     heapBytes: Uint8Array.from({ length: 512 }, (_, i) => app.space.read8(HEAP_AT + i)),
     va, walk, pa, home: home(pa), text: app.drawn,
   };

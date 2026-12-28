@@ -141,3 +141,53 @@ test('a copied link brings back the place, the moment, the view and the light', 
   await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
   expect(await page.evaluate(() => new URL(window.name).hash)).toBe('#system/m/afternoon/t3.0/v0.30,0.10,-0.20');
 });
+
+test('numbers and signs start the story too, from the page and from the keyboard', async ({ page }) => {
+  await open(page, '');
+  await page.getByRole('button', { name: 'Numbers and signs' }).click();
+  await expect(page.getByRole('button', { name: 'Letters', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: '7', exact: true }).click();
+  await expect(page.locator('#caption :is(h1, h2)')).toHaveText('The key');
+  await open(page, '#return/a/night');
+  await page.keyboard.press(';');
+  await expect(page.locator('#caption :is(h1, h2)')).toHaveText('The key');
+  // A sign that means something in an address has to survive a reload.
+  expect(new URL(page.url()).hash).toBe('#key/%3B/night');
+  await page.reload();
+  await expect(page.locator('#caption')).toContainText('semicolon');
+});
+
+test('the visitor can set the bits that go into the gates, and store the answer', async ({ page }) => {
+  await open(page, '#gates/a/night');
+  const bit = (name: string) => page.getByRole('button', { name, exact: true }), sum = page.locator('#sum');
+  await expect(sum).toHaveText('1 + 1 + 0: sum 0, carry 1. The loop keeps 0.');
+  // The scene closes the store wire itself at its end.
+  await expect(bit('Store')).toHaveAttribute('aria-pressed', 'false');
+  await bit('Carry').click();
+  await expect(sum).toHaveText('1 + 1 + 1: sum 1, carry 1. The loop keeps 0.');
+  await bit('Store').click();
+  await expect(sum).toHaveText('1 + 1 + 1: sum 1, carry 1. The loop keeps 1.');
+  // With the store wire off, the loop holds its bit whatever the sum does.
+  await bit('Store').click();
+  await bit('Carry').click();
+  await expect(sum).toHaveText('1 + 1 + 0: sum 0, carry 1. The loop keeps 1.');
+});
+
+test('the slider works the field over the atoms', async ({ page }) => {
+  await open(page, '#atoms/a/night');
+  await page.locator('#volts').fill('0');
+  await expect(page.locator('#reading')).toHaveText('0.00 V, off');
+  await page.locator('#volts').fill('0.7');
+  await expect(page.locator('#reading')).toHaveText('0.70 V, on');
+});
+
+test('a link to a part of a scene that arrives late waits for it', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  for (const [id, name] of [['core-group', 'Group of small cores'], ['electrons', 'Electrons']]) {
+    await page.goto('about:blank');
+    await open(page, `#part-${id}/a/night`);
+    await expect(page.locator('#caption :is(h1, h2)')).toHaveText(name);
+  }
+  expect(errors).toEqual([]);
+});

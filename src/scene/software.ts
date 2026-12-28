@@ -9,6 +9,7 @@ import { Card, Thread, Tiles } from './paper';
 import { memoryStick, STICK, STICK_TURN, STICKS } from './computer';
 import { dieMaterial, ringPlane } from './processor';
 import { System, type Program } from '../model/system';
+import { kindOf } from '../content/stops';
 import { CODE, REGIONS, type Journey } from '../model/app';
 
 type Pen = CanvasRenderingContext2D;
@@ -86,7 +87,7 @@ export function buildSystem(parent: THREE.Object3D) {
       note?.remove();
       note = new Card(g, 0.62, 0.17, 900, (c) => {
         write(c, `key number ${j.key}`, 0.03, 0.066, 0.05, TEXT, MONO);
-        write(c, `is the letter ${j.letter}`, 0.03, 0.132, 0.05, ACCENT);
+        write(c, `is the ${kindOf(j.letter)} ${j.letter}`, 0.03, 0.132, 0.05, ACCENT);
       });
     },
     /** What each moment looks like, in seconds since arriving. */

@@ -1,7 +1,7 @@
 import type { Part } from './index';
 
 export default {
-  name: 'Transistor', group: 'Foundations', inside: 'arithmetic',
+  name: 'Transistor', group: 'Foundations', inside: 'logic-gate',
   on: 'switch', at: [0, 0.6, 0], size: [9, 9, 9],
   scene: 'transistor',
   says: 'A transistor is a switch with no moving parts. A small voltage on its gate lets current through underneath.',

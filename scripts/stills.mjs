@@ -1,14 +1,14 @@
 // Takes the pictures for the version without 3D. Run `npm run dev -- --port 5199` first, then `node scripts/stills.mjs`.
 import { chromium } from '@playwright/test';
 
-const WHEN = { desk: 1, key: 4, computer: 3, system: 9, processor: 8, transistor: 13, heap: 14, lens: 9, cells: 4.6, pixel: 3, return: 3 };
+const WHEN = { desk: 1, key: 4, computer: 3, system: 9, code: 7, processor: 8, gates: 7.3, transistor: 13, atoms: 6.9, billions: 3, heap: 14, lens: 9, cells: 4.6, graphics: 8, pixel: 3, return: 3 };
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
 await Promise.all(['night', 'afternoon'].map(async (theme) => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 750 } });
   // Without its web socket the dev server cannot reload the page between pictures.
   await page.routeWebSocket(/./, () => {});
   await page.goto(`http://localhost:5199/#desk/a/${theme}`);
-  await page.waitForSelector('html[data-ready]');
+  await page.waitForSelector('html[data-complete]', { state: 'attached' });
   // Two pages share the graphics chip here, so do not let the site lower its own quality.
   await page.evaluate(() => {
     const { stage } = window.director;

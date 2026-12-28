@@ -40,7 +40,7 @@ export type Part = {
   claims: ClaimId[];
 };
 /** The things a part can sit on. The director knows where each one is. */
-export type Space = 'desk' | 'case' | 'die' | 'stick' | 'chip' | 'cells' | 'switch' | 'card' | 'flash';
+export type Space = 'desk' | 'case' | 'die' | 'stick' | 'chip' | 'cells' | 'switch' | 'gates' | 'atoms' | 'graphics' | 'flash';
 
 const files = import.meta.glob<Part>(['./*.ts', '!./index.ts'], { eager: true, import: 'default' });
 export const PARTS: ReadonlyMap<string, Part> = new Map(Object.entries(files).map(([file, part]) => [file.slice(2, -3), part]));

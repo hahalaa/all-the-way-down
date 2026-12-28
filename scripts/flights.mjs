@@ -1,18 +1,23 @@
 /**
  * Flies every flight frame by frame. Lists each frame in which some part of the picture changes far more than in the frames around it:
  * something popped in or out there.
- * Run `npm run dev -- --port 5199` first, then `node scripts/flights.mjs`. It flies four sets of flights side by side in about two minutes.
+ * Run `npm run dev -- --port 5199` first, then `node scripts/flights.mjs`. It flies four sets of flights side by side, which takes several minutes.
+ * To fly only some, name them: `node scripts/flights.mjs 'desk key' 'lens cells'`.
  * A line with a few tiles is usually a part flying close past the camera. Look at anything larger, or with others near 0.
  */
 import { chromium } from '@playwright/test';
 
-const STOPS = ['desk', 'key', 'computer', 'system', 'processor', 'transistor', 'heap', 'lens', 'cells', 'pixel', 'return'];
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
+const first = await browser.newPage();
+await first.goto('http://localhost:5199/');
+const STOPS = await first.evaluate(async () => (await import('/src/content/stops.ts')).STOPS.map((s) => s.id));
+await first.close();
 const next = STOPS.slice(1).map((s, i) => [STOPS[i], s]);
 // Back goes the other way, and a link or a press of the title can cross several stops at once.
-const far = ['processor desk', 'transistor computer', 'computer processor', 'computer cells', 'desk heap', 'heap desk', 'desk pixel', 'return desk', 'desk playground', 'playground heap', 'cells playground', 'playground desk'].map((s) => s.split(' '));
-const flights = [...next, ...next.map(([a, b]) => [b, a]), ...far];
+const far = ['processor desk', 'transistor computer', 'computer processor', 'computer cells', 'desk heap', 'heap desk', 'desk pixel', 'return desk', 'desk playground', 'playground heap', 'cells playground', 'playground desk', 'processor transistor', 'gates atoms', 'atoms heap', 'part-graphics-chip part-core-group', 'part-adder part-logic-gate', 'part-logic-gate part-transistor', 'desk cache', 'cache save', 'save turns', 'turns desk', 'part-flash-chip part-flash-cell', 'part-flash-cell desk'].map((s) => s.split(' '));
+const only = process.argv.slice(2);
+const flights = [...next, ...next.map(([a, b]) => [b, a]), ...far].filter((f) => !only.length || only.includes(f.join(' ')));
 
-const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
 let found = 0;
 await Promise.all([[1440, 900, 'night'], [1440, 900, 'afternoon'], [390, 844, 'night'], [390, 844, 'afternoon']].map(async ([width, height, theme]) => {
   const page = await browser.newPage({ viewport: { width, height } });
@@ -21,7 +26,11 @@ await Promise.all([[1440, 900, 'night'], [1440, 900, 'afternoon'], [390, 844, 'n
   await page.waitForSelector('html[data-complete]', { state: 'attached' });
   await page.waitForTimeout(1000);
   // Take over the page's own loop.
-  await page.evaluate(() => (window.requestAnimationFrame = () => 0));
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+    // The comparison looks at a small copy, so a small picture will do.
+    Object.assign(window.director.stage.quality, { pixels: 0.4, fine: false });
+  });
   for (const [from, to] of flights) {
     const pops = await page.evaluate(async ([from, to]) => {
       const { director, travel } = window, view = document.getElementById('view'), small = document.createElement('canvas');

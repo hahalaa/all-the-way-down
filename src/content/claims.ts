@@ -184,6 +184,26 @@ export const CLAIMS = {
     says: 'Memory cells lie in rows and columns. A bank opens a whole row, and reading from a row that is already open is quicker than opening another.',
     sources: [{ name: 'Kim and others, memory-level parallelism in DRAM', url: 'https://ar5iv.labs.arxiv.org/html/1805.01966' }, { name: 'Drepper, What every programmer should know about memory', url: 'https://lwn.net/Articles/250967/' }], checked: later,
   },
+  locality: {
+    says: 'A program that goes through memory in order uses every number of a line it has fetched. One that jumps from line to line can be several times slower on the same data.',
+    sources: [{ name: 'Drepper, What every programmer should know about memory', url: 'https://lwn.net/Articles/252125/' }], checked: later,
+  },
+  'write-cache': {
+    says: 'The operating system keeps a saved file in memory for a while, usually 5 to 30 seconds, before it writes it to the drive. A program can ask it to write at once and wait until that is done, with fsync.',
+    sources: [OSTEP('chapter 39', 'file-intro'), { name: 'Linux manual, fsync', url: 'https://man7.org/linux/man-pages/man2/fsync.2.html' }], checked: later,
+  },
+  'flash-cell': {
+    says: 'A flash cell stores bits as electrons trapped inside an insulator. They stay when the power is off: a home drive has to keep its data for a year without power even when it is worn out.',
+    sources: [{ name: 'Kioxia, what flash memory is', url: 'https://www.kioxia.com/en-jp/rd/technology/nand-flash.html' }, { name: 'SNIA, drive endurance, citing JEDEC JESD218', url: 'https://www.snia.org/sites/default/files/SSSI/NVMe_SAS_SATA_Endurance_White_Paper.pdf' }], checked: later,
+  },
+  'flash-erase': {
+    says: 'A drive does not write over a page of flash in place, because a page can only be written after its whole block has been erased. It writes to a fresh page and changes its map.',
+    sources: [OSTEP('chapter 44', 'file-ssd')], checked: later,
+  },
+  'context-switch': {
+    says: 'The operating system gives each program a short turn on a core, then saves its registers and loads those of the next. On Windows a turn is about 20 milliseconds. The switch itself takes around a millionth of a second.',
+    sources: [{ name: 'Microsoft Learn, Multitasking', url: 'https://learn.microsoft.com/en-us/windows/win32/procthread/multitasking' }, OSTEP('chapter 6', 'cpu-mechanisms')], checked: later,
+  },
   'ssd-controller': { says: 'A drive’s controller keeps a map of where each block really is, and spreads the writing over all the flash to even out the wear.', sources: [OSTEP('chapter 44', 'file-ssd')], checked: later },
   'flash-layers': {
     says: 'The newest flash chips stack more than 200 layers of cells. One has 321.',
@@ -212,6 +232,26 @@ export const CLAIMS = {
   lattice: {
     says: 'In a silicon crystal each atom is joined to four neighbours, 0.235 nm away. The pattern repeats every 0.543 nm.',
     sources: [{ name: 'NIST, lattice parameter of silicon', url: 'https://physics.nist.gov/cgi-bin/cuu/Value?asil' }, { name: 'Milwaukee School of Engineering, silicon crystal structure', url: 'https://faculty-web.msoe.edu/johnsontimoj/ELE3510/files3510/silicon_crystal_structure.pdf' }], checked: later,
+  },
+  compiler: {
+    says: 'A compiler turns the code people write into instructions for one kind of processor. Some languages are compiled while the program runs.',
+    sources: [{ name: 'GCC manual, overall options', url: 'https://gcc.gnu.org/onlinedocs/gcc/Overall-Options.html' }, { name: 'V8 documentation', url: 'https://v8.dev/docs' }], checked: later,
+  },
+  latch: {
+    says: 'Gates wired in a loop hold a bit after the input has gone. The latch here takes four NAND gates.',
+    sources: [{ name: 'MIT Computation Structures, sequential logic', url: 'https://computationstructures.org/lectures/sequential/sequential.html' }], checked: later,
+  },
+  carry: {
+    says: 'A chain of one-bit adders is slow because each waits for the carry before it. Faster adders work the carries out in parallel.',
+    sources: [{ name: 'MIT Computation Structures, design tradeoffs', url: 'https://computationstructures.org/lectures/tradeoffs/tradeoffs.html' }], checked: later,
+  },
+  'electron-size': {
+    says: 'The electrons of the channel sit in a layer one or two nanometres thick under the insulator. At the voltages used here, the standard formula gives about one for every ten square nanometres.',
+    sources: [HU('chapter 5', 'ch5'), HU('chapter 6', 'ch6-1')], checked: later,
+  },
+  doping: {
+    says: 'A few foreign atoms, mixed into the silicon on purpose, set how well it conducts and whether electrons carry the current.',
+    sources: [{ name: 'PVEducation, doping', url: 'https://www.pveducation.org/pvcdrom/pn-junctions/doping' }, { name: 'Zeghbroeck, Principles of Semiconductor Devices', url: 'https://truenano.com/PSD20/chapter2/ch2_6.htm' }], checked: later,
   },
   valves: {
     says: 'Before transistors, electronic computers used glass valves. ENIAC, far weaker than any computer today, filled a room with about 18,000 of them.',

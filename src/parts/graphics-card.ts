@@ -8,7 +8,7 @@ export default {
   talks: ['processor', 'monitor', 'memory-stick'],
   holds: 'Shaders',
   software: 'Small programs called shaders, written by the makers of games and apps. The same shader runs for thousands of pixels at once.',
-  watch: 'pixel',
+  watch: 'graphics',
   more: {
     looks: 'The longest part in the case: a board under a cooler with three fans. Its sockets for the monitor stick out at the back.',
     talk: 'The processor sends it lists of things to draw, through the long slot. It keeps the finished picture in its own memory and sends it to the monitor down a cable.',

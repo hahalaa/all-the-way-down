@@ -31,7 +31,7 @@ for (const shape of ['wide', 'tall']) for (const theme of ['night', 'afternoon']
   }, theme);
   await page.waitForTimeout(3500);
   const at = await page.evaluate(async (shape) => {
-    const { STILL } = await import('/src/content/desk.ts'), s = STILL[shape], { director: d } = window;
+    const { STILL } = await import('/src/content/desk.ts'), { KEYS } = await import('/src/model/system.ts'), s = STILL[shape], { director: d } = window;
     d.landscape = shape === 'wide';
     Object.assign(d.stage.quality, { pixels: 1, fine: shape === 'wide' });
     // Take over the page's own loop, or it would keep moving the camera.
@@ -46,7 +46,7 @@ for (const shape of ['wide', 'tall']) for (const theme of ['night', 'afternoon']
     d.stop = 'desk';
     d.frame(0);
     const url = document.getElementById('view').toDataURL('image/png');
-    const spots = Object.fromEntries([...'abcdefghijklmnopqrstuvwxyz'].map((k) => {
+    const spots = Object.fromEntries([...KEYS.keys()].map((k) => {
       const p = d.stage.project(d.room.keyboard.where(k, 0));
       return [k, [Math.round(p.x), Math.round(p.y)]];
     }));

@@ -6,11 +6,13 @@ import '@fontsource/sometype-mono/latin-500.css';
 import '@fontsource/sometype-mono/latin-700.css';
 import './style.css';
 import type { Free } from './content/desk';
-import { PARTS, STOPS, type Stop } from './content/stops';
+import { nameOf, PARTS, STOPS, type Stop } from './content/stops';
 import { takeJourney } from './model/app';
-import { conduction, SUPPLY } from './model/logic';
+import { conduction, SUPPLY, type Wires } from './model/logic';
+import { KEYS } from './model/system';
 import { placeNames } from './names';
 import type { Room } from './rooms';
+import type { Gates } from './scene/gates';
 import type { Director } from './scene/journey';
 import { showSources } from './sources';
 import { showRuler, Still } from './still';
@@ -35,12 +37,17 @@ let wanted: { time?: number; look?: number[] } = {};
 function readLink(): void {
   const [place, letter, , ...more] = location.hash.slice(1).split('/');
   here.place = stopAt(place) >= 0 || rooms?.has(place) ? place : 'desk';
-  if (/^[a-z]$/.test(letter ?? '')) here.letter = letter;
+  try {
+    const key = decodeURIComponent(letter ?? '');
+    if (KEYS.has(key)) here.letter = key;
+  } catch {
+    // A link cut off in the middle of a character keeps the letter there was.
+  }
   const time = more.find((m) => /^t\d+(\.\d+)?$/.test(m)), look = more.find((m) => /^v(-?\d+(\.\d+)?,){2}-?\d+(\.\d+)?$/.test(m));
   wanted = { time: time ? Number(time.slice(1)) : undefined, look: look?.slice(1).split(',').map(Number) };
   here.own = more.find((m) => m !== time && m !== look) ?? '';
 }
-const link = (...more: string[]) => ['', here.letter, here.theme, here.own, ...more].filter((x, i) => !i || x).join('/').replace(/^/, `#${here.place}`);
+const link = (...more: string[]) => ['', encodeURIComponent(here.letter), here.theme, here.own, ...more].filter((x, i) => !i || x).join('/').replace(/^/, `#${here.place}`);
 /** `step` adds a page to the browser's history, so its Back button goes to the last place. */
 const writeLink = (step = false) => history[step ? 'pushState' : 'replaceState']('ours', '', here.place === 'desk' ? location.pathname + location.search : link());
 /** A link to exactly this: the place, the moment and the way the picture is turned. */
@@ -74,13 +81,43 @@ function depthRow(): HTMLElement {
   return row;
 }
 
+/** Whether the keys on the page show numbers and signs. */
+let signs = false;
 function letterKeys(): HTMLElement {
   const box = el('div', { className: 'keys' });
   box.setAttribute('role', 'group');
-  box.setAttribute('aria-label', 'Choose a letter');
-  for (const row of ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'])
-    box.append(el('div', {}, ...[...row].map((c) => el('button', { type: 'button', textContent: c, onclick: () => begin(c) }))));
+  box.setAttribute('aria-label', 'Choose a key');
+  for (const row of signs ? ['1234567890', '-=[]\\', ';\'`,.'] : ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'])
+    box.append(el('div', {}, ...[...row].map((c) => el('button', { type: 'button', textContent: c, ariaLabel: nameOf(c), onclick: () => begin(c) }))));
+  box.append(Object.assign(button(signs ? 'Letters' : 'Numbers and signs', () => {
+    signs = !signs;
+    const next = letterKeys();
+    box.replaceWith(next);
+    next.querySelector<HTMLElement>('#signs')!.focus();
+  }, 'plain link'), { id: 'signs' }));
   return box;
+}
+
+const BITS = { a: 'Your bit', b: 'Bit added', carry: 'Carry', store: 'Store' } as const;
+type Bit = keyof typeof BITS;
+const bits = Object.keys(BITS) as Bit[];
+/** Switches for the bits that go into the gates. */
+function gateSwitches(): HTMLElement {
+  return el('div', { className: 'row bits' }, ...bits.map((k) => {
+    const b = button(BITS[k], () => {
+      const g = director?.exhibit<Gates>('gates');
+      g?.set({ [k]: 1 - g.wires[k] });
+    }, 'chip');
+    b.dataset.bit = k;
+    return b;
+  }), el('p', { className: 'hint', id: 'sum', ariaLive: 'polite' }));
+}
+function readBits(): void {
+  const out = document.getElementById('sum'), w: Wires | undefined = director?.exhibit<Gates>('gates')?.wires;
+  if (!out || !w) return;
+  for (const k of bits) document.querySelector(`[data-bit="${k}"]`)!.setAttribute('aria-pressed', String(!!w[k]));
+  const text = `${w.a} + ${w.b} + ${w.carry}: sum ${w.sum}, carry ${w.next}. The loop keeps ${w.bit}.`;
+  if (out.textContent !== text) out.textContent = text;
 }
 
 /** What the visitor does to the switch before the live scene is there to answer. */
@@ -98,6 +135,7 @@ function gateControls(): HTMLElement {
   slider.oninput = () => work({ volts: Number(slider.value) });
   const fold = el('button', { type: 'button', className: 'plain link', id: 'fold' });
   fold.onclick = () => work({ fold: gate().fold > 0.5 ? 0 : 1 });
+  fold.hidden = here.place !== 'transistor';
   const label = el('label', {}, 'Voltage on the gate');
   label.htmlFor = 'volts';
   return el('div', { className: 'volts' }, label, el('span', { id: 'reading' }), slider, fold);
@@ -105,7 +143,7 @@ function gateControls(): HTMLElement {
 
 const PICK = 'Choose a name in the picture to see what that part is for.';
 /** Scenes with a beginning and an end, which can be stopped, slowed and wound back. */
-const PLAYS = ['key', 'system', 'processor', 'transistor', 'heap', 'lens', 'cells'];
+const PLAYS = ['key', 'system', 'code', 'processor', 'gates', 'transistor', 'atoms', 'heap', 'lens', 'cells', 'graphics'];
 
 /** The words of one stop, at the chosen depth. */
 const words = (s: Stop) => (reading.depth === 'simple' ? say(...s.simple(journey)) : say(...s.text(journey)));
@@ -115,13 +153,14 @@ function storyBody(s: Stop, at: number): Node[] {
   const last = at === STOPS.length - 1, body: Node[] = [...words(s), el('p', { className: 'sr', textContent: `In the picture: ${s.picture(journey)}` })];
   if (s.id === 'desk') body.push(letterKeys());
   if (s.id === 'computer') body.push(el('p', { className: 'hint', id: 'part', ariaLive: 'polite', textContent: PICK }));
-  if (s.id === 'transistor') body.splice(1, 0, gateControls());
+  if (s.id === 'transistor' || s.id === 'atoms') body.splice(1, 0, gateControls());
+  if (s.id === 'gates') body.splice(1, 0, gateSwitches());
   body.push(...fine(s));
   if (at) {
     const nav = el('nav', { className: 'nav' });
     nav.setAttribute('aria-label', 'Journey');
     nav.append(
-      button(last ? 'Press another letter' : `Next: ${STOPS[at + 1].title.replace(/^(The|A|One|Eight|Back|Inside) /, (m) => m.toLowerCase())}`, () => travel(last ? 'desk' : STOPS[at + 1].id), 'go'),
+      button(last ? 'Press another key' : `Next: ${STOPS[at + 1].title.replace(/^(The|A|And|One|Eight|Back|Inside|Small|Thousands) /, (m) => m.toLowerCase())}`, () => travel(last ? 'desk' : STOPS[at + 1].id), 'go'),
       button('Back', () => travel(STOPS[at - 1].id), 'plain'), el('span', { className: 'count', textContent: `${at} of ${STOPS.length - 1}` }),
     );
     body.push(nav);
@@ -197,7 +236,9 @@ function travel(to: string, { cut = false, step = true, own = '', by = undefined
   here.own = own;
   part = undefined;
   room?.close?.();
-  room = stopAt() < 0 ? rooms!.open(to, { own, save: (text) => {
+  room = stopAt() < 0 ? rooms!.open(to, { get own() {
+    return here.own;
+  }, save: (text) => {
     here.own = text;
     writeLink();
   }, redraw: showCaption, travel: (place) => travel(place), dive, director: () => (director?.place === to && !still ? director : undefined) }) : undefined;
@@ -274,6 +315,7 @@ function fillMenu(): void {
       travel(place);
     })] : []),
     go('Follow a key press', 'desk'), go('Look around the desk and the computer', 'part-desk'), go('Take the computer apart', 'apart'), go('Play with the stack and the heap', 'playground'), el('hr'),
+    ...(rooms ? [el('p', { textContent: 'What happens when...' }), ...rooms.QUESTIONS.map((q) => go(q.menu, q.id)), el('hr')] : []),
     copy, button('Sources, and what is a model', () => {
       menu.open = false;
       showSources();
@@ -300,7 +342,7 @@ addEventListener('keydown', (e) => {
     fillMenu();
     return document.getElementById('find')!.focus();
   }
-  if (typing && /^[a-z]$/i.test(e.key)) begin(e.key.toLowerCase());
+  if (typing && KEYS.has(e.key.toLowerCase())) begin(e.key.toLowerCase());
   else if (e.key === ' ' && !(e.target as HTMLElement).closest('button, summary, a')) {
     e.preventDefault();
     playOrPause();
@@ -507,6 +549,8 @@ function run(look: typeof import('./scene/look')): void {
     showTime(d);
     $('slow').classList.toggle('ahead', d.stage.flying || d.place !== here.place);
     readGate();
+    readBits();
+    if (d.place === here.place) room?.frame?.(d);
     // More than one frame in ten is late.
     if (late > 9) d.stage.soften();
     if (late > 9 || frames > 90) late = frames = 0;
@@ -552,7 +596,7 @@ function readFlat(): void {
     caption.replaceChildren(...STOPS.map((s, i) => el('section', {},
       el('img', { src: `${import.meta.env.BASE_URL}stills/${s.id}-${here.theme}.jpg`, alt: s.picture(shown), loading: 'lazy', width: 1200, height: 750 }),
       el(i ? 'h2' : 'h1', { textContent: s.title, tabIndex: -1 }), ...words(s),
-      ...(i ? [] : [letterKeys(), el('p', { className: 'hint', textContent: 'This device cannot show the 3D version, so the journey is told in pictures. They follow the letter a; the words follow the letter you choose.' }), depthRow()]),
+      ...(i ? [] : [letterKeys(), el('p', { className: 'hint', textContent: 'This device cannot show the 3D version, so the journey is told in pictures. They follow the letter a; the words follow the key you choose.' }), depthRow()]),
       ...(s.id === 'computer' ? [el('ul', {}, ...PARTS.map((p) => el('li', { textContent: `${p.name}: ${p.says}` })))] : []), ...fine(s))));
   };
   draw();

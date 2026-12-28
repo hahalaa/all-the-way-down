@@ -4,6 +4,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { letterColor, LETTER, mats, mix, onTheme, printed, uniformPair } from './look';
 import { bake, box, breathe, canvas, copies, GREEN, mesh, put, RED, rod, SANS, seeded, SERIF, sheet, tube, type V3 } from './kit';
 import { NOTE } from '../model/app';
+import { KEYS } from '../model/system';
 
 /** A 27-inch panel with 2560 x 1440 pixels. */
 export const SCREEN = { w: 5.97, h: 3.36, px: 2560, py: 1440, at: new THREE.Vector3(-1.35, 2.72, -1.55) };
@@ -121,7 +122,7 @@ function outside(clock: { value: number }): THREE.ShaderMaterial {
 }
 
 /** What the notes app draws. Returns where the letter starts. Channels: red is the visitor's letter, green is text, blue is the app's frame. */
-function drawNotes(c: CanvasRenderingContext2D, letter: string, cursor: boolean, night: boolean): number {
+export function drawNotes(c: CanvasRenderingContext2D, letter: string, cursor: boolean, night: boolean): number {
   const { px, py } = SCREEN;
   c.globalCompositeOperation = 'source-over';
   c.fillStyle = '#000';
@@ -293,14 +294,18 @@ function keyboard(parent: THREE.Object3D) {
   const fixed = put(g, new THREE.Group());
   box(fixed, mats.shell, [0, 0.055, 0], [W + 0.16, 0.11, H + 0.16], 0.035);
   box(fixed, mats.shellDark, [0, 0.112, 0], [W + 0.02, 0.012, H + 0.02]);
-  const letters = new Map<string, THREE.Group>(), caps = new Map<number, THREE.BufferGeometry>();
+  /** The keys that can be pressed. Their caps are one mesh, so that forty-odd loose keys cost no more to draw than one. */
+  const loose = spots.filter((s) => KEYS.has(s.name.toLowerCase())), keys = new Map<string, { x: number; z: number; i: number; wide: number; face: THREE.Mesh }>(), caps = new Map<number, THREE.BufferGeometry>();
+  const cap = copies(g, capShape(KEY - 0.012), mats.keycap, loose.map((s) => ({ at: [s.x, 0.18, s.z], size: [s.w / KEY, 1, 1] })));
   for (const s of spots) {
-    const letter = /^[A-Z]$/.test(s.name);
-    const side = !letter && !/^.$/.test(s.name);
-    const key = letter ? put(g, new THREE.Group(), [s.x, 0.18, s.z]) : put(fixed, new THREE.Group(), [s.x, 0.18, s.z]);
+    const i = loose.indexOf(s), side = !/^.$/.test(s.name);
+    if (i >= 0) {
+      keys.set(s.name.toLowerCase(), { x: s.x, z: s.z, i, wide: s.w / KEY, face: mesh(g, top(s), pale, [s.x, 0.2262, s.z - 0.006], [-Math.PI / 2, 0, 0]) });
+      continue;
+    }
+    const key = put(fixed, new THREE.Group(), [s.x, 0.18, s.z]);
     mesh(key, caps.get(s.w) ?? caps.set(s.w, capShape(s.w - 0.012)).get(s.w)!, side ? mats.keycapAlt : mats.keycap);
     mesh(key, top(s), side ? tinted : pale, [0, 0.0462, -0.006], [-Math.PI / 2, 0, 0]);
-    if (letter) letters.set(s.name.toLowerCase(), key);
   }
   bake(fixed);
 
@@ -324,16 +329,23 @@ function keyboard(parent: THREE.Object3D) {
   spark.castShadow = false;
   works.visible = false;
 
-  let current: THREE.Group | undefined;
+  type Key = NonNullable<ReturnType<typeof keys.get>>;
+  const spot = new THREE.Matrix4();
+  const raise = (k: Key, y: number) => {
+    k.face.position.y = y + 0.0462;
+    cap.setMatrixAt(k.i, spot.makeScale(k.wide, 1, 1).setPosition(k.x, y, k.z));
+    cap.instanceMatrix.needsUpdate = true;
+  };
+  let current: Key | undefined;
   /** `lift` raises the key and its switch out of the keyboard; `down` presses it, 0 to 1. */
   const pose = (letter: string, lift: number, down: number) => {
-    const key = letters.get(letter)!;
-    if (current && current !== key) current.position.y = 0.18;
+    const key = keys.get(letter)!;
+    if (current && current !== key) raise(current, 0.18);
     current = key;
     const travel = down * 0.04, y = 0.18 + lift * 0.62;
     works.visible = lift > 0.01;
-    works.position.set(key.position.x, y, key.position.z);
-    key.position.y = y - travel;
+    works.position.set(key.x, y, key.z);
+    raise(key, y - travel);
     stem.position.y = -travel;
     if (!works.visible) return;
     const turns: V3[] = [], floor = -0.24, ceiling = -0.105 - travel;
@@ -352,8 +364,8 @@ function keyboard(parent: THREE.Object3D) {
   };
   fixedLeaf.castShadow = false;
   const where = (letter: string, lift: number) => {
-    const k = letters.get(letter)!;
-    return new THREE.Vector3(k.position.x, 0.18 + lift * 0.62, k.position.z).applyEuler(g.rotation).add(g.position);
+    const k = keys.get(letter)!;
+    return new THREE.Vector3(k.x, 0.18 + lift * 0.62, k.z).applyEuler(g.rotation).add(g.position);
   };
   return { pose, where };
 }

@@ -78,6 +78,7 @@ button:disabled { opacity: .45; cursor: default; }
 .moves button { min-height: 38px; background: var(--key); font: 500 16px/1 var(--sans); text-decoration: none; }
 .moves button:enabled:hover { background: var(--press); color: var(--on-press); }
 #caption .said { min-height: 4.4em; }
+#caption .row + .said { margin-top: 12px; }
 .code { font: 500 14.5px/1.5 var(--mono); margin: 10px 0; padding: 8px 12px; height: 122px; overflow: auto; background: var(--key); }
 .code :is(span, mark) { display: block; }
 .code mark { background: none; color: var(--letter); font-weight: 700; }
@@ -89,6 +90,13 @@ button:disabled { opacity: .45; cursor: default; }
 .keys div { display: flex; gap: 5px; justify-content: center; }
 .keys button { flex: 0 1 30px; height: 40px; background: var(--key); font: 500 17px/1 var(--sans); }
 .keys button:hover { background: var(--press); color: var(--on-press); }
+
+.bits { gap: 6px; margin-top: 12px; }
+.bits .chip, .pick .chip { border-bottom: 3px solid transparent; text-decoration: none; }
+.bits .chip::after { content: ": 0" / ""; }
+.bits .chip[aria-pressed="true"], .pick .chip[aria-pressed="true"] { border-color: var(--press); }
+.bits .chip[aria-pressed="true"]::after { content: ": 1" / ""; }
+#caption .bits .hint { flex-basis: 100%; margin: 2px 0 10px; }
 
 .volts { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; align-items: center; margin-top: 14px; }
 .volts #fold { justify-self: start; }
