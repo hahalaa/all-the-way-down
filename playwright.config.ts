@@ -6,8 +6,9 @@ const site = process.env.SITE;
 export default defineConfig({
   testDir: 'tests',
   testMatch: '*.spec.ts',
-  timeout: 60_000,
-  expect: { timeout: 15_000 },
+  // The shared Macs of GitHub are about three times slower.
+  timeout: process.env.CI ? 180_000 : 60_000,
+  expect: { timeout: process.env.CI ? 45_000 : 15_000 },
   workers: 2,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

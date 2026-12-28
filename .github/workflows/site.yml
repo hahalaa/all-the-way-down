@@ -30,10 +30,12 @@ jobs:
   journey:
     # The browser tests need a graphics chip and Chrome. Macs have both. Publishing waits for them, so a failing check never goes live.
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
+      # One failure should not hide another.
+      fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,7 +46,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npx playwright test --shard=${{ matrix.part }}/3
+      - run: npx playwright test --shard=${{ matrix.part }}/4
   deploy:
     needs: [build, journey]
     runs-on: ubuntu-latest
