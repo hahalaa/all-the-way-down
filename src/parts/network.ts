@@ -8,6 +8,6 @@ export default {
   also: 'ethernet wifi wireless lan internet',
   talks: ['chipset'],
   holds: 'Packets',
-  software: 'The network driver hands over messages cut into small packets, and is interrupted when new ones arrive.',
+  software: 'The network driver hands over messages, which travel in small packets, and is interrupted when new ones arrive.',
   claims: ['network'],
 } satisfies Part;

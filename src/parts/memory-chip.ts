@@ -8,6 +8,6 @@ export default {
   also: 'dram chip ic',
   talks: ['memory-controller'],
   holds: 'One byte in sixteen',
-  software: 'One byte in every sixteen of each program’s memory lands here.',
+  software: 'With two sticks of eight chips, one byte in every sixteen of each program’s memory lands here.',
   claims: ['x8'],
 } satisfies Part;

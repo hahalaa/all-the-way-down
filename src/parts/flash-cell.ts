@@ -7,6 +7,6 @@ export default {
   says: 'A flash cell traps electrons inside an insulator, where they stay when the power is off.',
   also: 'floating gate charge trap nand',
   holds: 'A few bits of a file',
-  software: 'A few bits of one of your files, until the whole block is erased.',
+  software: 'A few bits of one of your files. They stay until the drive erases this cell, together with many thousands around it.',
   claims: ['flash-cell', 'flash-erase'],
 } satisfies Part;

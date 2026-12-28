@@ -3,7 +3,7 @@ import type { Part } from './index';
 export default {
   name: 'Firmware chip', group: 'The base', inside: 'motherboard',
   on: 'case', at: [1.6, 0.19, 0.01], size: [0.07, 0.07, 0.03], look: [0.3, 0.35],
-  says: 'This chip keeps the first program the computer runs when it is switched on.',
+  says: 'This chip keeps the first program the processor runs when the computer is switched on.',
   also: 'bios uefi rom boot flash',
   talks: ['chipset'],
   holds: 'The first program to run',

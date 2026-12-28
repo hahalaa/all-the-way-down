@@ -7,7 +7,7 @@ export default {
   says: 'USB sockets carry both data and power to the things you plug in.',
   also: 'usb ports plug',
   talks: ['chipset', 'keyboard'],
-  holds: 'Questions to each device',
-  software: 'The USB driver asks each device whether it has news, many times a second.',
-  claims: ['usb', 'usb-power'],
+  holds: 'Messages to and from devices',
+  software: 'The messages your devices send and receive. When you plug one in, the USB driver asks what it is.',
+  claims: ['usb', 'usb-plug', 'usb-power'],
 } satisfies Part;

@@ -26,12 +26,20 @@ export const CLAIMS = {
     sources: [{ name: 'Cherry MX2A Red', url: 'https://www.cherry.de/en-gb/product/mx2a-red' }], checked,
   },
   bounce: {
-    says: 'Key contacts bounce, and keyboard electronics wait for them to settle.',
+    says: 'Key contacts bounce, and keyboard electronics filter that out.',
     sources: [{ name: 'US patent 7,522,070: key detection with key debounce', url: 'https://patents.google.com/patent/US7522070B2/en' }], checked,
   },
   'key-number': {
-    says: 'USB keyboards report numbers for keys. The letter keys run from 4 (A) to 29 (Z).',
+    says: 'USB keyboards report numbers for keys. On a US layout the letter keys run from 4 (A) to 29 (Z).',
     sources: [{ name: 'USB HID Usage Tables 1.5, keyboard page', url: 'https://usb.org/sites/default/files/hut1_5.pdf' }], checked,
+  },
+  'usb-plug': {
+    says: 'When a USB device is plugged in, the computer reads a description from it that says what it is.',
+    sources: [{ name: 'Microsoft, USB device descriptors', url: 'https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/usb-device-descriptors' }], checked: later,
+  },
+  'logic-level': {
+    says: 'In a digital circuit a voltage on a wire stands for a bit: for example, 0 volts for a 0 and 1 volt for a 1.',
+    sources: [{ name: 'MIT Computation Structures, the digital abstraction', url: 'https://computationstructures.org/lectures/digital/digital.html' }], checked: later,
   },
   'usb-asks': { says: 'A USB keyboard sends its report when the computer polls it.', sources: [HID], checked },
   atx: {
@@ -50,7 +58,7 @@ export const CLAIMS = {
   drive: { says: 'A solid-state drive keeps its contents without power; ordinary memory does not.', sources: [OSTEP('chapter 44', 'file-ssd')], checked },
   psu: {
     says: 'A desktop power supply takes in alternating mains current and puts out low direct voltages.',
-    sources: [{ name: 'Intel ATX 3.0 power supply design guide', url: 'https://edc.intel.com/content/www/us/en/design/ipla/software-development-platforms/client/platforms/alder-lake-desktop/atx-version-3-0-multi-rail-desktop-platform-power-supply-design-guide/' }], checked,
+    sources: [{ name: 'Intel ATX 3 power supply design guide', url: 'https://cdrdv2-public.intel.com/336521/336521_Rev2p1a.pdf' }], checked,
   },
   interrupt: { says: 'A device can interrupt the processor, which then jumps into the operating system’s handler.', sources: [OSTEP('chapter 36', 'file-devices')], checked },
   scheduler: {
@@ -62,7 +70,7 @@ export const CLAIMS = {
     sources: [{ name: 'Linux USB keyboard driver', url: 'https://github.com/torvalds/linux/blob/master/drivers/hid/usbhid/usbkbd.c' }], checked,
   },
   ascii: {
-    says: 'Letters are stored as numbers. A capital and its small letter are 32 apart, which is one bit.',
+    says: 'Letters are stored as numbers. From A to Z, a capital and its small letter are 32 apart, which is one bit.',
     sources: [{ name: 'RFC 20, ASCII', url: 'https://www.rfc-editor.org/rfc/rfc20.txt' }], checked,
   },
   riscv: {
@@ -78,11 +86,11 @@ export const CLAIMS = {
     sources: [FOG], checked,
   },
   fet: {
-    says: 'A voltage on the gate draws electrons to the silicon surface, where they form a conducting channel. Some current leaks when the transistor is off.',
+    says: 'In an n-type transistor, a voltage on the gate draws electrons to the silicon surface, where they form a conducting channel. Some current leaks when the transistor is off.',
     sources: [HU('chapter 6', 'ch6-1'), HU('chapter 7', 'ch7')], checked,
   },
   drift: {
-    says: 'Heat moves electrons in silicon at about 25 million cm/s in random directions. A voltage adds a drift that levels off at about 8 million cm/s.',
+    says: 'Heat moves electrons in silicon at about 25 million cm/s in random directions. In a transistor, a voltage adds a drift that levels off at about 8 million cm/s.',
     sources: [HU('chapter 2', 'ch2-2'), HU('chapter 6', 'ch6-1')], checked,
   },
   fin: {
@@ -104,18 +112,18 @@ export const CLAIMS = {
       { name: 'Apple, M4 announcement', url: 'https://www.apple.com/newsroom/2024/05/apple-introduces-m4-chip/' }, { name: 'Apple, desktop with M4', url: 'https://www.apple.com/newsroom/2024/10/apple-introduces-new-imac-supercharged-by-m4-and-apple-intelligence/' },
     ], checked,
   },
-  heap: { says: 'An allocator keeps a list of free blocks, stores a header just before each block it hands out, and may take the first gap that fits.', sources: [OSTEP('chapter 17', 'vm-freespace')], checked },
+  heap: { says: 'Many allocators keep a list of free blocks, store a header just before each block they hand out, and may take the first gap that fits.', sources: [OSTEP('chapter 17', 'vm-freespace')], checked },
   grow: {
     says: 'Growing a block can mean getting a new one, copying the contents and giving back the old one.',
     sources: [{ name: 'POSIX, realloc', url: 'https://man7.org/linux/man-pages/man3/realloc.3p.html' }], checked,
   },
   'free-keeps': {
-    says: 'Freed memory is not cleared, so the old contents may remain.',
+    says: 'Freed memory is often not cleared, so the old contents may remain.',
     sources: [{ name: 'SEI CERT C, MEM03-C', url: 'https://wiki.sei.cmu.edu/confluence/display/c/MEM03-C.+Clear+sensitive+information+stored+in+reusable+resources' }], checked,
   },
   'stack-frame': {
-    says: 'Each call gets a frame on the stack for its variables and its return address. The frame goes away when the function returns.',
-    sources: [OSTEP('chapter 14', 'vm-api'), { name: 'RISC-V calling convention', url: 'https://github.com/riscv-non-isa/riscv-elf-psabi-doc/blob/master/riscv-cc.adoc' }], checked: later,
+    says: 'A call usually gets a frame on the stack for its variables and its return address. The frame goes away when the function returns.',
+    sources: [OSTEP('chapter 4', 'cpu-intro'), OSTEP('chapter 14', 'vm-api'), { name: 'RISC-V calling convention', url: 'https://github.com/riscv-non-isa/riscv-elf-psabi-doc/blob/master/riscv-cc.adoc' }], checked: later,
   },
   leak: {
     says: 'Memory that a program forgets to give back is a leak. When the program ends, the operating system takes back all of its memory.',
@@ -126,7 +134,7 @@ export const CLAIMS = {
     sources: [OSTEP('chapter 14', 'vm-api')], checked: later,
   },
   overflow: {
-    says: 'The stack has a limited size: 1 MB unless changed on Windows, and 8 MB for the first thread of a Mac program. A program that goes past the end of it touches memory it does not have and is stopped.',
+    says: 'The stack has a limited size: 1 MB unless changed on Windows, and 8 MB for the first thread of a Mac program. A program that goes past the end of it normally touches memory it does not have and is stopped.',
     sources: [{ name: 'Microsoft, thread stack size', url: 'https://learn.microsoft.com/en-us/windows/win32/procthread/thread-stack-size' }, { name: 'Apple, QA1419', url: 'https://developer.apple.com/library/archive/qa/qa1419/_index.html' }, { name: 'Linux manual, getrlimit', url: 'https://man7.org/linux/man-pages/man2/getrlimit.2.html' }, { name: 'Linux manual, pthread_attr_setguardsize', url: 'https://man7.org/linux/man-pages/man3/pthread_attr_setguardsize.3.html' }], checked: later,
   },
   gaps: {
@@ -148,12 +156,12 @@ export const CLAIMS = {
     sources: [{ name: 'US patent 11,289,487: titanium nitride materials for DRAM capacitors', url: 'https://patents.google.com/patent/US11289487B2/en' }], checked,
   },
   refresh: {
-    says: 'DDR5 memory refreshes every row within 32 milliseconds, about 31 times a second.',
-    sources: [{ name: 'Qureshi and others, MINT, MICRO 2024', url: 'https://arxiv.org/pdf/2407.16038' }, BEER], checked,
+    says: 'DDR5 memory refreshes every row at least every 32 milliseconds, about 31 times a second, and twice as often when it is hot.',
+    sources: [{ name: 'Qureshi and others, MINT, MICRO 2024', url: 'https://arxiv.org/pdf/2407.16038' }, DDR5], checked,
   },
   'true-anti': { says: 'Some memory chips store certain bits with charge meaning 0.', sources: [BEER], checked },
   subpixel: {
-    says: 'A pixel on a flat screen is made of a red, a green and a blue part, which the eye blends.',
+    says: 'A pixel on most flat screens is made of a red, a green and a blue part, which the eye blends.',
     sources: [{ name: 'Microsoft, ClearType overview', url: 'https://learn.microsoft.com/en-us/typography/cleartype/' }], checked,
   },
   panel: {
@@ -177,7 +185,7 @@ export const CLAIMS = {
     sources: [{ name: 'MIT Computation Structures, Building the Beta', url: 'https://computationstructures.org/lectures/beta/beta.html' }, { name: 'Gottlieb, NYU computer architecture, lecture 9', url: 'https://cs.nyu.edu/~gottlieb/courses/2000s/2001-02-fall/arch/lectures/lecture-09.html' }], checked: later,
   },
   cache: {
-    says: 'A desktop core reaches its first cache in 4 or 5 ticks, the shared cache in roughly 50 to 65, and main memory in some hundreds: about 70 ns on one tested desktop. Memory moves in lines of 64 bytes.',
+    says: 'A desktop core reaches its first cache in 4 or 5 ticks, the shared cache in roughly 45 to 85, and main memory in some hundreds: about 70 ns on one tested desktop. On most desktops memory moves in lines of 64 bytes.',
     sources: [FOG, { name: 'Chips and Cheese, a current desktop processor measured', url: 'https://old.chipsandcheese.com/2024/08/14/amds-ryzen-9950x-zen-5-on-desktop/' }, { name: 'Drepper, What every programmer should know about memory', url: 'https://lwn.net/Articles/252125/' }], checked: later,
   },
   banks: {
@@ -189,11 +197,11 @@ export const CLAIMS = {
     sources: [{ name: 'Drepper, What every programmer should know about memory', url: 'https://lwn.net/Articles/252125/' }], checked: later,
   },
   'write-cache': {
-    says: 'The operating system keeps a saved file in memory for a while, usually 5 to 30 seconds, before it writes it to the drive. A program can ask it to write at once and wait until that is done, with fsync.',
-    sources: [OSTEP('chapter 39', 'file-intro'), { name: 'Linux manual, fsync', url: 'https://man7.org/linux/man-pages/man2/fsync.2.html' }], checked: later,
+    says: 'The operating system keeps a saved file in memory for a while, usually 5 to 30 seconds, before it writes it to the drive. A program can ask it to write at once and wait until that is done: on Linux with fsync, on a Mac with F_FULLFSYNC.',
+    sources: [OSTEP('chapter 39', 'file-intro'), { name: 'Linux manual, fsync', url: 'https://man7.org/linux/man-pages/man2/fsync.2.html' }, { name: 'Apple, fsync', url: 'https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/fsync.2.html' }], checked: later,
   },
   'flash-cell': {
-    says: 'A flash cell stores bits as electrons trapped inside an insulator. They stay when the power is off: a home drive has to keep its data for a year without power even when it is worn out.',
+    says: 'A flash cell stores bits as electrons trapped inside an insulator. They stay when the power is off: the industry standard asks a home drive to keep its data for a year without power, at 30 °C, even at the end of its rated life.',
     sources: [{ name: 'Kioxia, what flash memory is', url: 'https://www.kioxia.com/en-jp/rd/technology/nand-flash.html' }, { name: 'SNIA, drive endurance, citing JEDEC JESD218', url: 'https://www.snia.org/sites/default/files/SSSI/NVMe_SAS_SATA_Endurance_White_Paper.pdf' }], checked: later,
   },
   'flash-erase': {
@@ -201,7 +209,7 @@ export const CLAIMS = {
     sources: [OSTEP('chapter 44', 'file-ssd')], checked: later,
   },
   'context-switch': {
-    says: 'The operating system gives each program a short turn on a core, then saves its registers and loads those of the next. On Windows a turn is about 20 milliseconds. The switch itself takes around a millionth of a second.',
+    says: 'The operating system gives each program a short turn on a core, then saves its registers and loads those of the next. Microsoft gives about 20 milliseconds for a turn on Windows. The switch itself takes around a millionth of a second.',
     sources: [{ name: 'Microsoft Learn, Multitasking', url: 'https://learn.microsoft.com/en-us/windows/win32/procthread/multitasking' }, OSTEP('chapter 6', 'cpu-mechanisms')], checked: later,
   },
   'ssd-controller': { says: 'A drive’s controller keeps a map of where each block really is, and spreads the writing over all the flash to even out the wear.', sources: [OSTEP('chapter 44', 'file-ssd')], checked: later },
@@ -234,27 +242,27 @@ export const CLAIMS = {
     sources: [{ name: 'NIST, lattice parameter of silicon', url: 'https://physics.nist.gov/cgi-bin/cuu/Value?asil' }, { name: 'Milwaukee School of Engineering, silicon crystal structure', url: 'https://faculty-web.msoe.edu/johnsontimoj/ELE3510/files3510/silicon_crystal_structure.pdf' }], checked: later,
   },
   compiler: {
-    says: 'A compiler turns the code people write into instructions for one kind of processor. Some languages are compiled while the program runs.',
+    says: 'A compiler such as GCC turns the code people write into instructions for one kind of processor. Some languages are compiled while the program runs.',
     sources: [{ name: 'GCC manual, overall options', url: 'https://gcc.gnu.org/onlinedocs/gcc/Overall-Options.html' }, { name: 'V8 documentation', url: 'https://v8.dev/docs' }], checked: later,
   },
   latch: {
-    says: 'Gates wired in a loop hold a bit after the input has gone. The latch here takes four NAND gates.',
-    sources: [{ name: 'MIT Computation Structures, sequential logic', url: 'https://computationstructures.org/lectures/sequential/sequential.html' }], checked: later,
+    says: 'Gates wired in a loop hold a bit after the input has gone. The latch here takes four NAND gates: two feed each other, and two let a new bit in.',
+    sources: [{ name: 'MIT Computation Structures, sequential logic', url: 'https://computationstructures.org/lectures/sequential/sequential.html' }, { name: 'Wikipedia, gated D latch', url: 'https://en.wikipedia.org/wiki/Flip-flop_(electronics)#Gated_D_latch' }], checked: later,
   },
   carry: {
     says: 'A chain of one-bit adders is slow because each waits for the carry before it. Faster adders work the carries out in parallel.',
     sources: [{ name: 'MIT Computation Structures, design tradeoffs', url: 'https://computationstructures.org/lectures/tradeoffs/tradeoffs.html' }], checked: later,
   },
   'electron-size': {
-    says: 'The electrons of the channel sit in a layer one or two nanometres thick under the insulator. At the voltages used here, the standard formula gives about one for every ten square nanometres.',
-    sources: [HU('chapter 5', 'ch5'), HU('chapter 6', 'ch6-1')], checked: later,
+    says: 'The electrons of the channel sit in a layer one or two nanometres thick under the insulator. At the voltages used here, and with an insulator worth 0.9 nm of glass, the standard formula gives about one for every ten square nanometres.',
+    sources: [HU('chapter 5', 'ch5'), HU('chapter 6', 'ch6-1'), HU('chapter 7', 'ch7')], checked: later,
   },
   doping: {
     says: 'A few foreign atoms, mixed into the silicon on purpose, set how well it conducts and whether electrons carry the current.',
     sources: [{ name: 'PVEducation, doping', url: 'https://www.pveducation.org/pvcdrom/pn-junctions/doping' }, { name: 'Zeghbroeck, Principles of Semiconductor Devices', url: 'https://truenano.com/PSD20/chapter2/ch2_6.htm' }], checked: later,
   },
   valves: {
-    says: 'Before transistors, electronic computers used glass valves. ENIAC, far weaker than any computer today, filled a room with about 18,000 of them.',
+    says: 'Before transistors, electronic computers used glass valves. ENIAC, far weaker than a computer today, filled a room with about 18,000 of them.',
     sources: [{ name: 'University of Pennsylvania, ENIAC', url: 'https://www.engineering.upenn.edu/about/history-heritage/eniac/' }, { name: 'PBS, ENIAC', url: 'https://www.pbs.org/transistor/science/events/eniac.html' }], checked: later,
   },
   density: {
@@ -262,7 +270,7 @@ export const CLAIMS = {
     sources: [{ name: 'NVIDIA, Ada architecture', url: 'https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf' }, { name: 'NVIDIA, Blackwell architecture', url: 'https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf' }], checked: later,
   },
   mouse: {
-    says: 'An optical mouse has a tiny image sensor underneath that photographs the surface more than a thousand times a second and compares the pictures to work out its movement.',
+    says: 'An optical mouse has a tiny image sensor underneath that photographs the surface more than a thousand times a second while it moves, and compares the pictures to work out its movement.',
     sources: [{ name: 'Agilent ADNS-2610 optical mouse sensor data sheet', url: 'https://fab.cba.mit.edu/classes/863.09/people/labrune/files/camera/ADNS2610.pdf' }, { name: 'Avago ADNS-6010 laser mouse sensor data sheet', url: 'https://www.mech.tohoku-gakuin.ac.jp/rde/contents/sendai/mechatro/archive/DigiSense13/ADNS6010.pdf' }], checked: later,
   },
   speaker: {
@@ -299,7 +307,7 @@ export const CLAIMS = {
   },
   crystal: {
     says: 'A quartz crystal vibrates at a very steady rate, and the computer’s main clocks are made from it.',
-    sources: [{ name: 'NIST, quartz clocks', url: 'https://www.nist.gov/pml/time-and-frequency-division/popular-links/walk-through-time/walk-through-time-revolution' }, { name: 'Intel 12th generation Core data sheet', url: 'https://edc.intel.com/output/DownloadPdfDocument?id=8297' }], checked: later,
+    sources: [{ name: 'NIST, quartz clocks', url: 'https://www.nist.gov/pml/time-and-frequency-division/popular-links/walk-through-time/walk-through-time-revolution' }, { name: 'Silicon Labs, a motherboard clock generator', url: 'https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/501/SL28506.pdf' }], checked: later,
   },
   battery: {
     says: 'A coin battery keeps the clock running while the computer is unplugged.',
@@ -314,7 +322,7 @@ export const CLAIMS = {
     sources: [{ name: 'Intel, liquid and air cooling', url: 'https://www.intel.com/content/www/us/en/gaming/resources/cpu-cooler-liquid-cooling-vs-air-cooling.html' }, { name: 'HP, computer cooling', url: 'https://www.hp.com/us-en/tech-takes/components/glossary/cooling.html' }], checked: later,
   },
   'heat-pipe': {
-    says: 'Inside a heat pipe a liquid evaporates at the hot end, the vapour condenses at the cool end and gives up its heat, and the liquid returns through a wick.',
+    says: 'Inside a heat pipe a liquid evaporates at the hot end, the vapour condenses at the cool end and gives up its heat, and the liquid returns, usually through a wick.',
     sources: [{ name: 'Fraunhofer, how heat pipes work', url: 'https://www.heatpipes.fraunhofer.de/en/functionality.html' }], checked: later,
   },
   'usb-power': {
