@@ -13,6 +13,7 @@ type Air = {
 export function smallWorld({ low, high, fog: [near, far], night, day, reach }: Air) {
   const scene = new THREE.Scene(), fog = new THREE.Fog('#000', near, far), air = uniformPair(...low);
   scene.fog = fog;
+  scene.userData.fog = [near, far];
   backdrop(scene, low, high);
   onTheme(() => fog.color.copy(air.value));
   const sun = new THREE.DirectionalLight(), a = new THREE.Color(night.color).multiplyScalar(night.power), b = new THREE.Color(day.color).multiplyScalar(day.power);

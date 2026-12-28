@@ -41,7 +41,8 @@ export function buildPlay({ inside, clock }: Site): Play {
 
   const arrange = () => {
     dirty = false;
-    const w = width(), { frames, blocks, bytes, event } = state, base = blocks[0].at - HEADER;
+    // Where the picture is small, the words on the cards are larger.
+    const small = wide ? 1 : 1.25, w = width(), { frames, blocks, bytes, event } = state, base = blocks[0].at - HEADER;
     const span = w + (wide ? 0.16 : 0.09) + 16 * T + 0.06;
     stack.position.x = -span / 2 + w / 2;
     heap.position.x = span / 2 - (16 * T + 0.06) / 2;
@@ -76,11 +77,11 @@ export function buildPlay({ inside, clock }: Site): Play {
           c.fillStyle = 'rgba(255,0,0,.2)';
           c.fillRect(0, 0, w, 0.068);
         }
-        write(c, `${f.name}()`, 0.022, 0.05, 0.047, TEXT, MONO);
+        write(c, `${f.name}()`, 0.022, 0.05, 0.047 * small, TEXT, MONO);
         if (wide && f.back) write(c, `back to ${f.back}`, w - 0.022, 0.05, 0.043, QUIET, SANS, 'right');
         words.forEach((name, k) => {
           const line = 0.112 + k * FRAME.line;
-          write(c, name || 'empty', 0.05, line, 0.044, name ? TEXT : QUIET);
+          write(c, name || 'empty', 0.05, line, 0.044 * small, name ? TEXT : QUIET);
           if (name && wide) write(c, `0x${f.slots[k]!.points.toString(16).toUpperCase()}`, w - 0.05, line, 0.038, f.slots[k]!.state === 'freed' ? ACCENT : QUIET, MONO, 'right');
         });
       });

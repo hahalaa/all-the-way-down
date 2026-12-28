@@ -101,7 +101,7 @@ export function buildFlash({ inside, clock }: Site): Exhibit {
   const sound = chime([1.6, 2], [2.3, 6], [2.7, 7], [3.1, 8], [4.8, 3]);
   return {
     id: 'flash', root, moves: { door: 1, cooler: 1 }, span: 6.5,
-    world: { scene, anchor: { at, turn, scale: 1e-7 }, near: [2600, 800] },
+    world: { scene, anchor: { at, turn, scale: 1e-7 }, near: [1700, 520] },
     shot: (wide) => ({ world: 'flash', at: new THREE.Vector3(0, 0.5, 0), yaw: 0.42, pitch: 0.42, w: wide ? 52 : 40, h: wide ? 42 : 40, aperture: 0.5 }),
     pose(show, t) {
       root.visible = true;

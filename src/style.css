@@ -52,6 +52,8 @@ header > * { pointer-events: auto; background: var(--plate); padding: 7px 14px; 
 .nav { display: flex; align-items: baseline; gap: 22px; margin-top: 12px; }
 /* The way on stays in sight however long the words are. */
 #caption .nav { position: sticky; bottom: -22px; background: var(--plate); padding: 6px 0; z-index: 1; }
+/* Words that go on below fade out, so that nobody takes a cut line for the end. */
+#caption .nav::before { content: ''; position: absolute; inset: auto 0 100%; height: 16px; background: linear-gradient(transparent, var(--plate)); pointer-events: none; }
 .go { font: 700 19px/1.2 var(--sans); min-height: 44px; border-bottom: 3px solid var(--press); }
 .plain { min-height: 44px; }
 .nav .count { margin-left: auto; white-space: nowrap; color: var(--quiet); }
@@ -110,7 +112,7 @@ button:disabled { opacity: .45; cursor: default; }
 #labels .gone { opacity: 0; transition: opacity .2s; pointer-events: none; }
 #labels span.tag { pointer-events: none; }
 #labels button.tag { min-height: 34px; }
-#labels button.tag:hover { color: var(--letter); }
+#labels button.tag:not([aria-pressed="true"]):hover { color: var(--letter); }
 #labels .tag[aria-pressed="true"] { background: var(--press); color: var(--on-press); }
 #labels svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 #labels line { stroke: var(--wire); stroke-width: 2; }

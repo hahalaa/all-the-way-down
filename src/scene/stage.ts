@@ -187,6 +187,8 @@ export class Stage {
       this.h = h;
       this.renderer.setPixelRatio(ratio);
       this.renderer.setSize(w, h, false);
+      // This empties the canvas, so the next frame has to be drawn even if the graphics chip is behind.
+      for (const q of this.queued.splice(0)) this.gl.deleteSync(q);
       const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
       this.post.resize(size.x, size.y);
       sweep.uWide.value = size.x;
@@ -522,7 +524,11 @@ export class Stage {
     // Moving the target in step with the zoom keeps the destination steady on screen.
     let f = 1 - e;
     const ratio = Math.log(a.dist / b.dist);
-    if (Math.abs(ratio) > 0.05 && lift === 0) f = (dist - b.dist) / (a.dist - b.dist);
+    if (Math.abs(ratio) > 0.05 && lift === 0) {
+      f = (dist - b.dist) / (a.dist - b.dist);
+      // On a deep dive to something outside the picture, bring it into the picture first. Otherwise the camera comes down over whatever lies beside it.
+      if (ratio > 3.7) f **= 1 + ramp(apart / (a.dist * HALF_VIEW), 0.8, 1);
+    }
     else if (lift > 0) {
       const top = 0.5;
       f = 1 - clamp((e - top + 0.24) / 0.48);
@@ -558,6 +564,12 @@ export class Stage {
     cam.position.copy(p.at).sub(at).applyQuaternion(undo).divideScalar(scale);
     const d = dist / scale;
     cam.position.add(new THREE.Vector3(0, 0, d).applyQuaternion(cam.quaternion));
+    // Seen from further away than its fog reaches, a small world would be one flat colour. So its air clears as the camera draws back.
+    const { fog, userData } = w.scene;
+    if (fog instanceof THREE.Fog && userData.fog) {
+      const [near, far] = userData.fog, clear = Math.max(1, (d * 1.6) / far);
+      [fog.near, fog.far] = [near * clear, far * clear];
+    }
     cam.near = Math.min(d * 0.06, 0.4);
     cam.far = Math.max(d * 40, w === this.worlds.desk ? 90 : 0);
     cam.updateProjectionMatrix();

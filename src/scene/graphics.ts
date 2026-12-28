@@ -134,12 +134,12 @@ export function buildGraphics({ inside, card: whole, clock }: Site): Exhibit {
       }`,
   });
   put(holder, new THREE.Mesh(new THREE.PlaneGeometry(PANEL.w, tall), picture));
-  const title = new Card(holder, PANEL.w + 0.02, 0.046, 1400, (c) => {
-    c.fillStyle = '#00f';
-    c.font = '500 0.032px "Alegreya Sans", sans-serif';
-    c.fillText('The picture, as it stands in video memory', 0.014, 0.033);
+  const title = new Card(holder, PANEL.w + 0.02, 0.062, 1400, (c) => {
+    c.fillStyle = '#0f0';
+    c.font = '700 0.045px "Alegreya Sans", sans-serif';
+    c.fillText('The picture in video memory', 0.016, 0.045);
   });
-  title.group.position.set(0, tall / 2 + 0.034, -0.004);
+  title.group.position.set(0, tall / 2 + 0.042, -0.004);
   const beams = [0, 3].map((i) => {
     const t = new Thread(root, clock, 0.0024, 'data'), [x, y] = MEMORY[i], end = new THREE.Vector3((Math.sign(x) * PANEL.w) / 2.05, PANEL.y - tall / 2 + 0.02, 0.15);
     t.route([new THREE.Vector3(x, y + 0.05, 0.02), new THREE.Vector3(x, y + 0.08, 0.08), end.clone().add(new THREE.Vector3(0, -0.05, 0)), end], 14);
@@ -205,6 +205,6 @@ export function buildGraphics({ inside, card: whole, clock }: Site): Exhibit {
         { id: 'video-memory', text: 'Video memory', at: spot(0.1, -0.34, 0.02), part: MEMORY.map(([x, y]) => around(x, y, 0.12, 0.14)[0]) },
       ];
     },
-    uncovered: () => [corners(new THREE.Box3(new THREE.Vector3(-PANEL.w / 2, PANEL.y - tall / 2, 0.16), new THREE.Vector3(PANEL.w / 2, PANEL.y + tall / 2 + 0.06, 0.17)), root)],
+    uncovered: () => [corners(new THREE.Box3(new THREE.Vector3(-PANEL.w / 2, PANEL.y - tall / 2, 0.16), new THREE.Vector3(PANEL.w / 2, PANEL.y + tall / 2 + 0.075, 0.17)), root)],
   };
 }

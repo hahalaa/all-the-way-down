@@ -69,7 +69,7 @@ export function buildCells(): World & { prepare(j: Journey): void; pose(t: numbe
   let letter = 65;
 
   return {
-    scene, anchor: { at: new THREE.Vector3(), turn: new THREE.Quaternion(), scale: 1e-7 }, near: [2600, 800],
+    scene, anchor: { at: new THREE.Vector3(), turn: new THREE.Quaternion(), scale: 1e-7 }, near: [1700, 480],
     prepare(j) {
       letter = j.after;
       cells.forEach((c, i) => (c.bit = (j.after >> (7 - i)) & 1));

@@ -188,7 +188,10 @@ function smallParts(board: THREE.Object3D): void {
   for (let i = 0; i < 420; i++) {
     const x = 0.32 + rand() * 2.0, y = 0.12 + rand() * 2.8;
     if ((Math.abs(x - CPU[0]) < 0.3 && Math.abs(y - CPU[1]) < 0.3) || (x > 1.5 && x < 1.9 && y > 1.35)) continue;
-    add(Math.round(x * 50) / 50, Math.round(y * 50) / 50, rand() > 0.45 ? 1 : 0, rand() > 0.5);
+    const kind = rand() > 0.45 ? 1 : 0, up = rand() > 0.5;
+    // The diode stands here.
+    if (Math.abs(x - 2.2) < 0.06 && Math.abs(y - 2.62) < 0.05) continue;
+    add(Math.round(x * 50) / 50, Math.round(y * 50) / 50, kind, up);
   }
   copies(board, unitBox, mats.ceramicPart, caps);
   copies(board, unitBox, mats.resistor, resistors);

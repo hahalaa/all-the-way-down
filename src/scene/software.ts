@@ -18,8 +18,15 @@ export const TEXT = '#0f0', ACCENT = '#f00', QUIET = '#00f';
 export const write = (c: Pen, t: string, x: number, y: number, size: number, ink = TEXT, font = SANS, align: CanvasTextAlign = 'left') => {
   c.fillStyle = ink;
   c.textAlign = align;
-  c.font = `${font === MONO ? 700 : 500} ${size}px ${font}`;
-  c.fillText(t, x, y);
+  const own = c.font = `${font === MONO ? 700 : 500} ${size}px ${font}`;
+  // The zero of the words' own font looks like an o, so registers and addresses are set in the font of the code.
+  const parts = font === SANS && align === 'left' ? t.split(/\b([at]\d|0x\w+)\b/) : [t];
+  parts.forEach((part, i) => {
+    if (i % 2) c.font = `700 ${size * 0.86}px ${MONO}`;
+    c.fillText(part, x, y);
+    x += c.measureText(part).width;
+    c.font = own;
+  });
 };
 
 // ---------------------------------------------------------------- The operating system

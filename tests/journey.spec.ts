@@ -178,7 +178,7 @@ test('each name stays near its dot and covers no other name or dot', async ({ pa
       const far = (d: { x: number; y: number }, r: DOMRect) => Math.hypot(Math.max(r.left - d.x, 0, d.x - r.right), Math.max(r.top - d.y, 0, d.y - r.bottom));
       return [...document.querySelectorAll('#labels .tag')].map((t, i) => ({
         name: t.textContent, own: far(dots[i], t.getBoundingClientRect()), others: Math.min(999, ...dots.filter((_, k) => k !== i).map((d) => far(d, t.getBoundingClientRect()))),
-        clear: [...document.querySelectorAll('#labels .tag')].every((o) => {
+        clear: [...document.querySelectorAll('#labels .tag, #menu, #theme, #gauge')].every((o) => {
           const [a, b] = [t.getBoundingClientRect(), o.getBoundingClientRect()];
           return o === t || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
         }),
@@ -188,7 +188,7 @@ test('each name stays near its dot and covers no other name or dot', async ({ pa
       expect(own, `${name} covers its own dot`).toBeGreaterThan(8);
       expect(own, `${name} is far from its dot`).toBeLessThan(64);
       expect(others, `${name} covers another dot`).toBeGreaterThan(5);
-      expect(clear, `${name} covers another name`).toBe(true);
+      expect(clear, `${name} covers another name or a control`).toBe(true);
     }
   }
 });
@@ -219,6 +219,45 @@ test('without 3D the whole story is there as an illustrated page', async ({ page
   await expect(page.locator('#caption')).toContainText('your Z');
   await open(page, '?again#lens/z/night');
   await expect(page.getByRole('heading', { name: 'The Software Lens' })).toBeInViewport();
+});
+
+for (const [file, place, title] of [['more', 'atoms', 'Inside the silicon'], ['rooms', 'part-ssd', 'Solid-state drive']]) {
+  test(`when the file "${file}" does not arrive, the page says so and can be loaded again`, async ({ page }) => {
+    const missing = new RegExp(`/${file}-.*\\.js`);
+    await page.route(missing, (r) => r.abort());
+    await open(page, `#${place}/k/night`);
+    const again = page.getByRole('button', { name: 'Load it again' });
+    await expect(again).toBeVisible();
+    await page.unroute(missing);
+    await again.click();
+    await expect(heading(page)).toHaveText(title);
+    await page.waitForSelector('html[data-complete]', { state: 'attached' });
+    await expect(again).toHaveCount(0);
+  });
+}
+
+test('the picture is never empty while it gets less sharp', async ({ page }) => {
+  await open(page, '#computer/k/afternoon');
+  const { sizes, empty } = await page.evaluate(async () => {
+    const view = document.querySelector('canvas')!, small = new OffscreenCanvas(8, 8).getContext('2d', { willReadFrequently: true })!, sizes = new Set<number>();
+    let empty = 0;
+    // This runs after the site's own frame. It is slow enough that the site lowers its sharpness.
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => requestAnimationFrame(r));
+      dispatchEvent(new PointerEvent('pointermove'));
+      const changed = !sizes.has(view.width) && sizes.size > 0;
+      sizes.add(view.width);
+      if (changed) {
+        small.clearRect(0, 0, 8, 8);
+        small.drawImage(view, 0, 0, 8, 8);
+        if (small.getImageData(4, 4, 1, 1).data[3] === 0) empty++;
+      }
+      for (const end = performance.now() + 30; performance.now() < end;);
+    }
+    return { sizes: sizes.size, empty };
+  });
+  expect(sizes).toBeGreaterThan(1);
+  expect(empty).toBe(0);
 });
 
 test('losing the graphics context brings the visitor back to the same stop', async ({ page }) => {

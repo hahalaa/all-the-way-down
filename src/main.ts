@@ -31,6 +31,8 @@ const stopAt = (place = here.place) => STOPS.findIndex((s) => s.id === place);
 const fetching = import('./rooms').catch(() => undefined);
 let rooms: Awaited<typeof fetching>;
 let room: Room | undefined;
+/** A place that cannot be shown, because one of the site's own files did not arrive. */
+let lost: string | undefined;
 
 /** A moment and a view to restore, from a copied link. */
 let wanted: { time?: number; look?: number[] } = {};
@@ -173,15 +175,23 @@ function storyBody(s: Stop, at: number): Node[] {
     body.push(nav);
   }
   if (s.id === 'computer') body.push(button('Look around in here yourself', () => travel('part-case')));
-  if (last || !at) body.push(button('Take the computer apart yourself', () => travel('part-case')), button('Play with the stack and the heap', () => travel('playground')));
+  if (last || !at) body.push(el('div', { className: 'row' }, button('Take the computer apart yourself', () => travel('part-case')), button('Play with the stack and the heap', () => travel('playground'))));
   return body;
+}
+
+function reload(place: string): HTMLElement {
+  return el('p', { className: 'hint', role: 'alert' }, 'Part of this site did not arrive, so this page is not complete. ', button('Load it again', () => {
+    here.place = place;
+    writeLink();
+    location.reload();
+  }));
 }
 
 function showCaption(): void {
   const at = stopAt(), s = STOPS[at], title = s?.title ?? room!.title, slow = s ? s.slow : room!.slow;
   document.body.dataset.stop = here.place;
   document.title = at ? `${title} | All the Way Down` : 'All the Way Down';
-  caption.replaceChildren(el(at ? 'h2' : 'h1', { textContent: title, tabIndex: -1 }), ...(s ? storyBody(s, at) : room!.draw()), ...((s ? PLAYS.includes(s.id) : room!.plays) ? [timeRow()] : []), depthRow());
+  caption.replaceChildren(el(at ? 'h2' : 'h1', { textContent: title, tabIndex: -1 }), ...(lost ? [reload(lost)] : []), ...(s ? storyBody(s, at) : room!.draw()), ...((s ? PLAYS.includes(s.id) : room!.plays) ? [timeRow()] : []), depthRow());
   readGate();
   caption.scrollTop = 0;
   $('slow').textContent = slow ? `Slow motion: ${slow} times slower than real life` : '';
@@ -237,7 +247,15 @@ function begin(letter: string): void {
 
 /** Go to a stop of the story or to another page. `by` moves the camera there in another way than a flight. */
 function travel(to: string, { cut = false, step = true, own = '', by = undefined as (() => void) | undefined } = {}): void {
-  if (stopAt(to) < 0 && !rooms) return void fetching.then((r) => (rooms = r) && travel(to, { cut, step, own }));
+  lost = undefined;
+  if (stopAt(to) < 0 && !rooms) return void fetching.then((r) => {
+    if (r) {
+      rooms = r;
+      return travel(to, { cut, step, own });
+    }
+    lost = to;
+    showCaption();
+  });
   const was = here.place;
   here.place = to;
   here.own = own;
@@ -275,7 +293,11 @@ function fly(cut = false): void {
   const d = director!, to = here.place, scene = room?.scene ?? to;
   if (rooms) d.learn(rooms.PARTS);
   // Another choice may have been made while this one was being built.
-  if (!d.has(scene)) return void waiting.push(() => here.place === to && d.place !== to && fly(cut));
+  if (!d.has(scene)) {
+    if (!broken) return void waiting.push(() => here.place === to && d.place !== to && fly(cut));
+    lost = to;
+    return showCaption();
+  }
   d.pace = 1;
   d.go(scene, { cut, calm: calm.matches, place: to, focus: room?.focus });
   // What the page says may depend on what the picture can do.
@@ -286,7 +308,9 @@ function fly(cut = false): void {
   if (look) [d.stage.look.yaw, d.stage.look.pitch, d.stage.look.zoom] = [limit(look[0], 0.55), limit(look[1], 0.3), limit(look[2], 0.7)];
   if (time !== undefined && d.span) landing = { time, place: to };
 }
-let waiting: (() => void)[] = [];
+const waiting: (() => void)[] = [];
+let broken = false;
+const goOn = () => waiting.splice(0).forEach((f) => f());
 /** A moment to stop at once the camera has arrived. */
 let landing: { time: number; place: string } | undefined;
 
@@ -394,20 +418,22 @@ addEventListener('hashchange', () => {
 /** A window this low, such as a phone on its side, gives its whole height to both the words and the picture. */
 const SHORT = 560;
 function clearing(): Free {
-  const w = innerWidth, h = innerHeight, c = caption.getBoundingClientRect();
+  const w = innerWidth, h = innerHeight, c = caption.getBoundingClientRect(), size = $('gauge').getBoundingClientRect();
+  // The line about slow motion opens on arrival. Leave room for it from the start, so the picture stays where it is.
+  const slow = $('slow'), opens = slow.scrollHeight - slow.offsetHeight + 8;
   if (c.width > w * 0.9) {
-    // The line about slow motion opens on arrival. Leave room for it from the start, so the picture stays where it is.
-    const slow = $('slow'), top = $('gauge').getBoundingClientRect().bottom + slow.scrollHeight - slow.offsetHeight + 8;
+    const top = size.bottom + opens;
     // What a part is for may take a second line. That line covers the foot of the case, so the names stay where they are.
     const more = part ? $('part').offsetHeight - 23 : 0;
     return { x: 0.02, y: top / h, w: 0.96, h: Math.max(0.2, (c.top + more - top - 8) / h) };
   }
   if (h <= SHORT) {
     const left = c.right + 12, top = $('theme').getBoundingClientRect().bottom + 6;
-    return { x: left / w, y: top / h, w: (w - left - 12) / w, h: ($('gauge').getBoundingClientRect().top - top - 8) / h };
+    return { x: left / w, y: top / h, w: (w - left - 12) / w, h: (size.top - top - 8) / h };
   }
   const left = c.right + 24;
-  return { x: left / w, y: 0.075, w: (w - left - 74) / w, h: 0.85 };
+  // In a narrow window the size box would cover the foot of the picture.
+  return { x: left / w, y: 0.075, w: (w - left - 74) / w, h: w < 1200 ? (size.top - opens) / h - 0.075 : 0.85 };
 }
 function fit(): void {
   if (director) director.resize(innerWidth, innerHeight, clearing());
@@ -501,6 +527,7 @@ async function start(): Promise<void> {
   // A link to a page beyond the story has to wait for that page's words.
   if (/^#[a-z]/.test(location.hash) && stopAt(location.hash.slice(1).split('/')[0]) < 0) {
     rooms = await fetching;
+    if (!rooms) lost = location.hash.slice(1).split('/')[0];
     readLink();
   }
   showTheme();
@@ -546,7 +573,7 @@ function run(look: typeof import('./scene/look')): void {
   const d = director!;
   let last = performance.now(), touched = last, skip = false;
   let late = 0, frames = 0;
-  for (const n of ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const) addEventListener(n, () => (touched = performance.now()), { passive: true });
+  for (const n of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'resize'] as const) addEventListener(n, () => (touched = performance.now()), { passive: true });
   const frame = (now: number) => {
     requestAnimationFrame(frame);
     // The still shows autumn, so spring comes once it has gone.
@@ -570,6 +597,9 @@ function run(look: typeof import('./scene/look')): void {
       }
       landing = undefined;
     }
+    // More than one frame in ten is late. Changing the size empties the canvas, so it has to come before this frame is drawn.
+    if (late > 9) d.stage.soften();
+    if (late > 9 || frames > 90) late = frames = 0;
     d.frame(dt);
     if (room?.names && d.place === here.place) placeNames(d, room.names(d), room.choose, room.picked);
     else placeNames(d, d.labels(), here.place === 'computer' ? choosePart : undefined, part);
@@ -580,9 +610,6 @@ function run(look: typeof import('./scene/look')): void {
     readBits();
     if (d.place === here.place) room?.frame?.(d);
     if (hearing) ears!.hear({ metres: d.stage.scaleOf * 0.1 * innerWidth, day: t, spring, power: d.power, current: d.stop === 'transistor' || d.stop === 'atoms' ? conduction(d.now.volts) : 0, notes: d.notes, letter: here.letter }, dt);
-    // More than one frame in ten is late.
-    if (late > 9) d.stage.soften();
-    if (late > 9 || frames > 90) late = frames = 0;
   };
   requestAnimationFrame((n) => {
     last = n;
@@ -598,11 +625,11 @@ function run(look: typeof import('./scene/look')): void {
         Object.assign(d.now, early);
         d.take(early);
       }
-      d.more(() => {
-        const list = waiting;
-        waiting = [];
-        for (const f of list) f();
-      }).then(() => root.setAttribute('data-complete', ''), (e) => console.error(e));
+      d.more(goOn).then(() => root.setAttribute('data-complete', ''), (e) => {
+        console.error(e);
+        broken = true;
+        goOn();
+      });
     }, 700);
   });
   view.addEventListener('webglcontextlost', (e) => {

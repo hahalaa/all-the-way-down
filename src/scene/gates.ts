@@ -121,7 +121,7 @@ export function buildGates({ anchor }: Site): Gates {
     c.fillStyle = '#0f0';
     for (const k of TILES) {
       const [x, y] = ENDS[k];
-      c.font = `500 0.46px ${SANS}`;
+      c.font = `700 0.5px ${SANS}`;
       c.fillText(NAMES[k], x + 1.74, 7.04 - y - 0.72);
     }
   }), { base: ['#18212d', '#ecd9b2'], r: ['#fff', '#fff'], g: ['#dfeaf6', '#2a1809'], b: ['#fff', '#fff'] }, { rough: 0.8, lit: [0.5, 0], transparent: true, blending: THREE.NormalBlending });
@@ -199,13 +199,13 @@ export function buildGates({ anchor }: Site): Gates {
     labels(t) {
       const spot = (x: number, y: number, z = 0.15) => g.localToWorld(new THREE.Vector3(x, y, z)), round = (x0: number, y0: number, x1: number, y1: number) => [corners(new THREE.Box3(new THREE.Vector3(x0, y0, 0), new THREE.Vector3(x1, y1, 0.2)), g)];
       return t < 0.4 ? [] : [
-        { id: 'logic-gate', text: 'One gate', at: spot(AT.n1[0], AT.n1[1] + H / 2), part: round(AT.n1[0] - IN, AT.n1[1] - H / 2, AT.n1[0] + OUT, AT.n1[1] + H / 2) },
+        { id: 'logic-gate', text: 'One gate', at: spot(AT.n2[0], AT.n2[1] + H / 2), part: round(AT.n2[0] - IN, AT.n2[1] - H / 2, AT.n2[0] + OUT, AT.n2[1] + H / 2) },
         { id: 'adder', text: 'Nine gates that add', at: spot(8.35, 3.7), part: round(1.5, -1.5, 9.7, 6.1) },
         { id: 'bit-loop', text: 'Four gates that remember', at: spot(7.6, -4.9), part: round(2.7, -5.9, 7.7, -2.9) },
       ];
     },
     uncovered: () => [
-      ...TILES.map((k) => [ENDS[k][0] - 0.5, ENDS[k][1] - 1, ENDS[k][0] + 0.5, ENDS[k][1] + 0.6]),
+      ...TILES.map((k) => [ENDS[k][0] - 0.9, ENDS[k][1] - 1, ENDS[k][0] + 0.9, ENDS[k][1] + 0.6]),
       ...GATES.map((k) => [AT[k][0] - IN, AT[k][1] - H / 2, AT[k][0] + OUT, AT[k][1] + H / 2 - 0.05]),
     ].map(([x0, y0, x1, y1]) => corners(new THREE.Box3(new THREE.Vector3(x0, y0, 0), new THREE.Vector3(x1, y1, 0.2)), g)),
   };

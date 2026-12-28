@@ -68,6 +68,7 @@ The heap's allocator and the operating system's services run in TypeScript, outs
 - Each stop is an entry in the browser's history, so its Back button returns to the last stop.
 - On the way from the graphics card to the pixel, the camera passes back through the open computer and follows the video cable, because that is the way the picture goes.
 - The capacitors are drawn short so that all eight fit in view, and the fine print says so.
+- If a file for a later page does not arrive, that page says so and has a button that loads the site again at the same place. If the 3D scenes do not arrive, the visitor gets the illustrated page.
 - Without 3D, or without a graphics chip, the site becomes one illustrated page. `scripts/stills.mjs` takes its pictures.
 - No linter plugins: TypeScript in strict mode and oxlint cover what the project needs.
 

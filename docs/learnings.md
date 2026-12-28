@@ -43,3 +43,5 @@
 - Leaning in moves the picture under a resting pointer. Decide what scrolling leads to when it begins, or a slow scroll ends up in the part next door. A test that failed only on a busy machine showed this, and it was no fault of the test.
 - A flight poses the scene it goes to before it knows its own length. Set that scene's clock first, or it is posed at the moment the last scene had reached and jumps. `scripts/flights.mjs` missed this because it let every scene finish; half of its flights now leave in the middle.
 - A scene that is still being built is not in the list that a new key goes to. It checks once more when it is ready, or it shows the old key.
+- Changing the size of a canvas empties it. Do it before the frame is drawn and always draw that frame, or the picture blinks. A film of the page showed this; frames taken one at a time did not.
+- A small world's fog is set for a close view. From far away on a flight it hides everything, so it has to reach further as the camera draws back.

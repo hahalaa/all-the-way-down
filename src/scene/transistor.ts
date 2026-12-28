@@ -295,5 +295,5 @@ export function buildTransistor(clock: { value: number }): World & {
     const around = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o, true);
     return { gate: around(gateWire), source: around(plugs[0]), drain: around(plugs[1]), silicon: around(body.mesh) };
   };
-  return { scene, outlines, anchor: { at: new THREE.Vector3(), turn: new THREE.Quaternion(), scale: 1e-7 }, near: [2600, 700], pose };
+  return { scene, outlines, anchor: { at: new THREE.Vector3(), turn: new THREE.Quaternion(), scale: 1e-7 }, near: [1000, 330], pose };
 }

@@ -110,6 +110,22 @@ test('buttons that stand together keep some space between them', async ({ page }
   await page.getByRole('button', { name: 'Expert' }).click();
   const [every, sources] = [await page.locator('#caption').getByRole('button', { name: 'Every part' }).boundingBox(), await page.getByRole('button', { name: 'Sources for this part' }).boundingBox()];
   expect(sources!.x > every!.x + every!.width + 10 || sources!.y >= every!.y + every!.height).toBe(true);
+  // Wide enough for the two ways on to stand side by side.
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await open(page, '#desk/a/night');
+  const [apart, play] = [await page.getByRole('button', { name: 'Take the computer apart yourself' }).boundingBox(), await page.getByRole('button', { name: 'Play with the stack and the heap' }).boundingBox()];
+  expect(play!.x > apart!.x + apart!.width + 10 || play!.y >= apart!.y + apart!.height).toBe(true);
+});
+
+test('the chosen name stays readable under the pointer', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a finger does not hover');
+  await open(page, '#part-memory-stick/a/night');
+  const name = tag(page, 'Memory stick');
+  await expect(name).toHaveAttribute('aria-pressed', 'true');
+  const ink = () => name.evaluate((e) => getComputedStyle(e).color);
+  const before = await ink();
+  await name.hover({ force: true });
+  expect(await ink()).toBe(before);
 });
 
 test('the search goes to parts and to places in the story', async ({ page }) => {

@@ -14,13 +14,13 @@ export class Card {
   private texture: THREE.CanvasTexture;
   private face: THREE.Mesh;
   private body: THREE.Mesh;
-  constructor(parent: THREE.Object3D, readonly w: number, readonly h: number, density: number, private draw: (c: CanvasRenderingContext2D) => void, unit = 1) {
+  constructor(parent: THREE.Object3D, readonly w: number, readonly h: number, density: number, private draw: (c: CanvasRenderingContext2D) => void, unit = 1, lit = 0.55) {
     parent.add(this.group);
     this.texture = canvas(Math.round(w * density), Math.round(h * density), (c) => {
       c.setTransform(density * unit, 0, 0, density * unit, 0, 0);
       this.draw(c);
     });
-    const m = printed(this.texture, CARD_INK, { rough: 0.85, lit: [0.55, 0] });
+    const m = printed(this.texture, CARD_INK, { rough: 0.85, lit: [lit, 0] });
     this.body = box(this.group, mats.tile, [0, 0, -h * 0.012], [w, h, h * 0.02]);
     this.face = sheet(this.group, m, [0, 0, h * 0.0005], w, h);
   }

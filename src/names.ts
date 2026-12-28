@@ -46,7 +46,7 @@ export function placeNames(director: Director, labels: Label[], choose?: (id: st
   const c = caption.getBoundingClientRect(), below = c.width > innerWidth * 0.9, west = below ? 6 : c.right + 8;
   const field: Field = {
     inside: { x: west, y: 6, w: innerWidth - west - 6, h: (below ? c.top : innerHeight) - 12 },
-    taken: [...['name', 'theme', 'gauge', 'depth'].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width).map((r) => ({ x: r.x - 6, y: r.y - 6, w: r.width + 12, h: r.height + 12 })), ...director.uncovered().map(around)],
+    taken: [...['name', 'menu', 'theme', 'gauge', 'depth'].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width).map((r) => ({ x: r.x - 6, y: r.y - 6, w: r.width + 12, h: r.height + 12 })), ...director.uncovered().map(around)],
   };
   const tagged = list.map((l) => shown.get(l.id) ?? shown.set(l.id, tagFor(l, choose)).get(l.id)!);
   for (const [i, { tag }] of tagged.entries()) if (tag.textContent !== list[i].text) tag.textContent = list[i].text;

@@ -242,7 +242,8 @@ export function buildProcessor(parent: THREE.Object3D, at: V3) {
         line(bits.slice(0, 16), 0.2, 1.2, 0.31, '#0f0');
         line(bits.slice(16), 0.2, 1.54, 0.31, '#0f0');
       }
-    }, 0.01);
+      // The lamp that lights the chip shines on this card as well.
+    }, 0.01, 0.1);
     wide = landscape;
   };
 
