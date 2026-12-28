@@ -139,10 +139,10 @@ export class Thread {
     this.mesh = put(parent, new THREE.Mesh(new THREE.BufferGeometry(), m));
     this.mesh.visible = false;
   }
-  route(points: THREE.Vector3[], pulsesPerUnit: number): void {
+  route(points: THREE.Vector3[], pulsesPerUnit: number, radius = this.radius): void {
     const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
     this.mesh.geometry.dispose();
-    this.mesh.geometry = new THREE.TubeGeometry(curve, points.length * 24, this.radius, 8);
+    this.mesh.geometry = new THREE.TubeGeometry(curve, points.length * 24, radius, 8);
     this.u.uLength.value = curve.getLength() * pulsesPerUnit;
   }
   reach(v: number): void {

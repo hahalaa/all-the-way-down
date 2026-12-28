@@ -4,7 +4,7 @@
 
 ## Where things stand
 
-The first journey is built: eleven stops, from pressing a key to the lit pixel, at night and in the afternoon. Harry approved its look and checked it in Safari and on his phone by 29 December 2026. The rest of the first release (VISION.md, section 10) is being added one finished piece at a time. The stack and heap playground is the first of them.
+The first journey is built: eleven stops, from pressing a key to the lit pixel, at night and in the afternoon. Harry approved its look and checked it in Safari and on his phone by 29 December 2026. The rest of the first release (VISION.md, section 10) is being added one finished piece at a time. The stack and heap playground and free exploration are in.
 
 ## The look
 
@@ -33,6 +33,11 @@ The heap's allocator and the operating system's services run in TypeScript, outs
 - The note is exactly 16 characters, so its 16-byte block is full and one more letter forces a bigger one.
 - The memory is two 16 GB sticks of eight chips each. Chips, sticks and banks are chosen by a simple mapping; real controllers scramble it further.
 - The words of the story live in `src/content/stops.ts` and those of each page beyond it in a file of its own. The page, screen readers and the version without 3D all use the same ones.
+- Each part of the computer is one file in `src/parts/`. The file gives its box in the picture, its sentence, what it is connected to and its claims. Its page, its name in the picture, its place in the search and in the list all come from that file, so adding or removing a part changes nothing else.
+- Scrolling leans in a little, then flies to the part under the pointer, or out to the thing this part belongs to. The visitor's scrolling moves the camera along the way, and back again. Let go, and it finishes in the direction it was last going. With reduced motion it dissolves there instead. Stops of the story only lean, so that nobody leaves the story by accident.
+- Any part that comes away by itself can be taken out and turned. The cooler, for instance, comes away; a copper line does not, so its page has no such button.
+- The Software Lens is a switch on every part's page. It changes each name in the picture from the part to what the software keeps there, and turns the list of parts into a list of what the software keeps, with the part that holds it.
+- Lines of light join a part to those it exchanges data or power with, while the case is open.
 - Every page has three depths: simple, curious (the default) and expert. Expert adds exact terms, what the picture leaves out, and the sources. The choice is remembered.
 - Scenes with a beginning and an end can be paused, slowed, wound back and moved through. The camera always flies at its own speed.
 - A link holds the place, the letter, the light and what the page itself needs, such as the steps taken in the playground. "Copy a link to this view" adds the moment and the way the picture is turned.
@@ -75,7 +80,6 @@ The phone is the same laptop with a 390 x 844 window at 3x. That checks the layo
 
 ## Next
 
-1. Free exploration: every part in its place, search, zooming from the desk to an electron, and the whole computer taken apart.
-2. The rest of the story: code turning into instructions, atoms inside the silicon, gates, the graphics card, and keys other than letters.
-3. Three "What happens when" scenes, sound, and the seasons.
-4. Fresh reviews of the facts, the pictures and the words, and a speed check on a real mid-range phone.
+1. The rest of the story: code turning into instructions, atoms inside the silicon, gates, the graphics card, and keys other than letters.
+2. Three "What happens when" scenes, sound, and the seasons.
+3. Fresh reviews of the facts, the pictures and the words, and a speed check on a real mid-range phone.

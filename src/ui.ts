@@ -32,4 +32,5 @@ export const saved = {
 export const DEPTHS = ['simple', 'curious', 'expert'] as const;
 export type Depth = (typeof DEPTHS)[number];
 const kept = saved.get('depth') as Depth;
-export const reading = { depth: DEPTHS.includes(kept) ? kept : ('curious' as Depth) };
+/** `lens` is the Software Lens: whether names say what the software keeps in a part. */
+export const reading = { lens: false, depth: DEPTHS.includes(kept) ? kept : ('curious' as Depth) };

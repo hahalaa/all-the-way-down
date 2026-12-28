@@ -9,7 +9,8 @@ const DDR5: Source = { name: 'Micron 16Gb DDR5 SDRAM addendum', url: 'https://mm
 const DIMM: Source = { name: 'Kingston DDR5 16 GB memory module data sheet', url: 'https://www.kingston.com/datasheets/KVR56U46BS8-16.pdf' };
 const BEER: Source = { name: 'Patel and others, Bit-Exact ECC Recovery, MICRO 2020', url: 'https://arxiv.org/pdf/2009.07985' };
 const NANO: Source = { name: 'US National Nanotechnology Initiative', url: 'https://www.nano.gov/about-nanotechnology/just-how-small-is-nano' };
-const checked = '26 December 2026';
+const FOG: Source = { name: 'Fog, The microarchitecture of Intel, AMD and VIA CPUs', url: 'https://www.agner.org/optimize/microarchitecture.pdf' };
+const checked = '26 December 2026', later = '29 December 2026';
 
 export const CLAIMS = {
   sizes: {
@@ -74,7 +75,7 @@ export const CLAIMS = {
   },
   'out-of-order': {
     says: 'Current desktop cores work on many instructions at once and may run them out of order.',
-    sources: [{ name: 'Fog, The microarchitecture of Intel, AMD and VIA CPUs', url: 'https://www.agner.org/optimize/microarchitecture.pdf' }], checked,
+    sources: [FOG], checked,
   },
   fet: {
     says: 'A voltage on the gate draws electrons to the silicon surface, where they form a conducting channel. Some current leaks when the transistor is off.',
@@ -114,23 +115,23 @@ export const CLAIMS = {
   },
   'stack-frame': {
     says: 'Each call gets a frame on the stack for its variables and its return address. The frame goes away when the function returns.',
-    sources: [OSTEP('chapter 14', 'vm-api'), { name: 'RISC-V calling convention', url: 'https://github.com/riscv-non-isa/riscv-elf-psabi-doc/blob/master/riscv-cc.adoc' }], checked: '29 December 2026',
+    sources: [OSTEP('chapter 14', 'vm-api'), { name: 'RISC-V calling convention', url: 'https://github.com/riscv-non-isa/riscv-elf-psabi-doc/blob/master/riscv-cc.adoc' }], checked: later,
   },
   leak: {
     says: 'Memory that a program forgets to give back is a leak. When the program ends, the operating system takes back all of its memory.',
-    sources: [OSTEP('chapter 14', 'vm-api')], checked: '29 December 2026',
+    sources: [OSTEP('chapter 14', 'vm-api')], checked: later,
   },
   dangling: {
     says: 'Using memory after giving it back, or giving it back twice, is an error. The result can be anything, including a damaged heap.',
-    sources: [OSTEP('chapter 14', 'vm-api')], checked: '29 December 2026',
+    sources: [OSTEP('chapter 14', 'vm-api')], checked: later,
   },
   overflow: {
     says: 'The stack has a limited size: 1 MB unless changed on Windows, and 8 MB for the first thread of a Mac program. A program that goes past the end of it touches memory it does not have and is stopped.',
-    sources: [{ name: 'Microsoft, thread stack size', url: 'https://learn.microsoft.com/en-us/windows/win32/procthread/thread-stack-size' }, { name: 'Apple, QA1419', url: 'https://developer.apple.com/library/archive/qa/qa1419/_index.html' }, { name: 'Linux manual, getrlimit', url: 'https://man7.org/linux/man-pages/man2/getrlimit.2.html' }, { name: 'Linux manual, pthread_attr_setguardsize', url: 'https://man7.org/linux/man-pages/man3/pthread_attr_setguardsize.3.html' }], checked: '29 December 2026',
+    sources: [{ name: 'Microsoft, thread stack size', url: 'https://learn.microsoft.com/en-us/windows/win32/procthread/thread-stack-size' }, { name: 'Apple, QA1419', url: 'https://developer.apple.com/library/archive/qa/qa1419/_index.html' }, { name: 'Linux manual, getrlimit', url: 'https://man7.org/linux/man-pages/man2/getrlimit.2.html' }, { name: 'Linux manual, pthread_attr_setguardsize', url: 'https://man7.org/linux/man-pages/man3/pthread_attr_setguardsize.3.html' }], checked: later,
   },
   gaps: {
     says: 'Free memory can end up in pieces that are each too small for a request, even when there is enough in total.',
-    sources: [OSTEP('chapter 17', 'vm-freespace')], checked: '29 December 2026',
+    sources: [OSTEP('chapter 17', 'vm-freespace')], checked: later,
   },
   paging: {
     says: 'Each program has its own page table, which turns its addresses into physical ones.',
@@ -162,6 +163,143 @@ export const CLAIMS = {
   framebuffer: {
     says: 'The picture is built in a frame buffer in memory, which the display hardware reads out to the monitor.',
     sources: [{ name: 'Linux kernel documentation, mode setting', url: 'https://docs.kernel.org/gpu/drm-kms.html' }], checked,
+  },
+  branch: {
+    says: 'A branch predictor guesses which way the program will turn, so the core can carry on instead of waiting. If the guess was wrong, that work is thrown away.',
+    sources: [{ name: 'Jiménez, computer architecture notes', url: 'https://people.engr.tamu.edu/djimenez/utsa/cs5513/bpred.html' }, FOG], checked: later,
+  },
+  registers: {
+    says: 'An RV64I core has 32 registers of 64 bits. One of them is always 0.',
+    sources: [{ name: 'RISC-V manual, RV32I', url: 'https://docs.riscv.org/reference/isa/v20260120/unpriv/rv32.html' }, { name: 'RISC-V manual, RV64I', url: 'https://docs.riscv.org/reference/isa/v20260120/unpriv/rv64.html' }], checked: later,
+  },
+  alu: {
+    says: 'The arithmetic unit adds, subtracts and compares numbers, and does logic such as AND and OR.',
+    sources: [{ name: 'MIT Computation Structures, Building the Beta', url: 'https://computationstructures.org/lectures/beta/beta.html' }, { name: 'Gottlieb, NYU computer architecture, lecture 9', url: 'https://cs.nyu.edu/~gottlieb/courses/2000s/2001-02-fall/arch/lectures/lecture-09.html' }], checked: later,
+  },
+  cache: {
+    says: 'A desktop core reaches its first cache in 4 or 5 ticks, the shared cache in roughly 50 to 65, and main memory in some hundreds: about 70 ns on one tested desktop. Memory moves in lines of 64 bytes.',
+    sources: [FOG, { name: 'Chips and Cheese, a current desktop processor measured', url: 'https://old.chipsandcheese.com/2024/08/14/amds-ryzen-9950x-zen-5-on-desktop/' }, { name: 'Drepper, What every programmer should know about memory', url: 'https://lwn.net/Articles/252125/' }], checked: later,
+  },
+  banks: {
+    says: 'Memory cells lie in rows and columns. A bank opens a whole row, and reading from a row that is already open is quicker than opening another.',
+    sources: [{ name: 'Kim and others, memory-level parallelism in DRAM', url: 'https://ar5iv.labs.arxiv.org/html/1805.01966' }, { name: 'Drepper, What every programmer should know about memory', url: 'https://lwn.net/Articles/250967/' }], checked: later,
+  },
+  'ssd-controller': { says: 'A drive’s controller keeps a map of where each block really is, and spreads the writing over all the flash to even out the wear.', sources: [OSTEP('chapter 44', 'file-ssd')], checked: later },
+  'flash-layers': {
+    says: 'The newest flash chips stack more than 200 layers of cells. One has 321.',
+    sources: [{ name: 'SK hynix, 321-layer flash', url: 'https://news.skhynix.com/en/sk-hynix-begins-mass-production-of-321-layer-qlc-nand-flash/' }, { name: 'Kioxia, stacked flash memory', url: 'https://www.kioxia.com/en-jp/rd/technology/bics-flash.html' }], checked: later,
+  },
+  'gpu-parallel': {
+    says: 'Small graphics cores work in groups that run the same instruction on many pixels at once: 32 at a time in one maker’s chips.',
+    sources: [{ name: 'NVIDIA, programming model', url: 'https://docs.nvidia.com/cuda/cuda-programming-guide/01-introduction/programming-model.html' }, { name: 'NVIDIA, Life of a triangle', url: 'https://developer.nvidia.com/content/life-triangle-nvidias-logical-pipeline' }], checked: later,
+  },
+  'gpu-tiles': {
+    says: 'Many graphics chips cut the picture into small tiles and share them out among groups of cores.',
+    sources: [{ name: 'NVIDIA, Life of a triangle', url: 'https://developer.nvidia.com/content/life-triangle-nvidias-logical-pipeline' }, { name: 'US patent 8,704,836', url: 'https://patents.google.com/patent/US8704836B1/en' }], checked: later,
+  },
+  vram: {
+    says: 'A graphics card has fast memory of its own, which holds the picture being drawn and the images it is made from.',
+    sources: [{ name: 'NVIDIA, video memory explained', url: 'https://www.nvidia.com/en-gb/geforce/news/rtx-40-series-vram-video-memory-explained/' }, { name: 'US patent 8,704,836', url: 'https://patents.google.com/patent/US8704836B1/en' }], checked: later,
+  },
+  'refresh-rate': {
+    says: 'The graphics hardware sends the picture to the monitor again and again, typically 60 or more times a second.',
+    sources: [{ name: 'Microsoft, refresh rate', url: 'https://support.microsoft.com/en-us/windows/hardware/display-graphics/change-the-refresh-rate-on-your-monitor-in-windows' }, { name: 'Linux kernel documentation, mode setting', url: 'https://docs.kernel.org/gpu/drm-kms.html' }], checked: later,
+  },
+  'integrated-gpu': {
+    says: 'Many desktop processors have a small graphics unit of their own, which shares the computer’s memory.',
+    sources: [{ name: 'Intel, integrated graphics', url: 'https://www.intel.com/content/www/us/en/support/articles/000057824/graphics.html' }, { name: 'AMD desktop processor specification', url: 'https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-9-9950x.html' }], checked: later,
+  },
+  lattice: {
+    says: 'In a silicon crystal each atom is joined to four neighbours, 0.235 nm away. The pattern repeats every 0.543 nm.',
+    sources: [{ name: 'NIST, lattice parameter of silicon', url: 'https://physics.nist.gov/cgi-bin/cuu/Value?asil' }, { name: 'Milwaukee School of Engineering, silicon crystal structure', url: 'https://faculty-web.msoe.edu/johnsontimoj/ELE3510/files3510/silicon_crystal_structure.pdf' }], checked: later,
+  },
+  valves: {
+    says: 'Before transistors, electronic computers used glass valves. ENIAC, far weaker than any computer today, filled a room with about 18,000 of them.',
+    sources: [{ name: 'University of Pennsylvania, ENIAC', url: 'https://www.engineering.upenn.edu/about/history-heritage/eniac/' }, { name: 'PBS, ENIAC', url: 'https://www.pbs.org/transistor/science/events/eniac.html' }], checked: later,
+  },
+  density: {
+    says: 'Leading chips pack more than 100 million transistors into a square millimetre, so a square a tenth of a millimetre wide holds more than a million.',
+    sources: [{ name: 'NVIDIA, Ada architecture', url: 'https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf' }, { name: 'NVIDIA, Blackwell architecture', url: 'https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf' }], checked: later,
+  },
+  mouse: {
+    says: 'An optical mouse has a tiny image sensor underneath that photographs the surface more than a thousand times a second and compares the pictures to work out its movement.',
+    sources: [{ name: 'Agilent ADNS-2610 optical mouse sensor data sheet', url: 'https://fab.cba.mit.edu/classes/863.09/people/labrune/files/camera/ADNS2610.pdf' }, { name: 'Avago ADNS-6010 laser mouse sensor data sheet', url: 'https://www.mech.tohoku-gakuin.ac.jp/rde/contents/sendai/mechatro/archive/DigiSense13/ADNS6010.pdf' }], checked: later,
+  },
+  speaker: {
+    says: 'In a loudspeaker, changing current in a coil inside a magnet’s field pushes a cone back and forth, and the pressure waves this makes in the air are sound.',
+    sources: [{ name: 'UC Santa Barbara Physics, loudspeaker', url: 'https://web.physics.ucsb.edu/~lecturedemonstrations/Composer/Pages/68.54.html' }], checked: later,
+  },
+  airflow: {
+    says: 'Case fans keep air moving past the hot parts. A common setup draws cool air in at the front and pushes warm air out at the back and top.',
+    sources: [{ name: 'HP, computer cooling', url: 'https://www.hp.com/us-en/tech-takes/components/glossary/cooling.html' }, { name: 'Corsair, fan configuration', url: 'https://corsair.com/explorer/diy-builder/cases/best-fan-configuration-for-corsair-2500-series-case' }], checked: later,
+  },
+  pcb: {
+    says: 'A desktop motherboard has several copper layers, commonly four to eight, separated by glass fibre and resin and joined by plated holes. Some carry signals and others power. The count comes from board makers’ web pages.',
+    sources: [{ name: 'Intel, circuit board stack-up overview', url: 'https://www.intel.in/content/dam/www/public/us/en/documents/white-papers/ia-pcb-stack-up-overview.pdf' }, { name: 'Circuit Cellar, circuit board design', url: 'https://circuitcellar.com/research-design-hub/basics-of-design/understanding-proper-pcb-design-part-2/' }, { name: 'NextPCB, motherboard manufacturing', url: 'https://www.nextpcb.com/blog/server-motherboard-pcb-manufacturing' }], checked: later,
+  },
+  traces: {
+    says: 'Groups of memory signal lines are matched in length, by adding wiggles to the shorter ones, so that their signals arrive at nearly the same time.',
+    sources: [{ name: 'TI, LPDDR4 board design guidelines', url: 'https://www.ti.com/document-viewer/lit/html/SPRAD66A/GUID-E8DD1A6A-3287-41D7-A6F3-7AB991C56432' }, { name: 'TI, DDR3 design requirements', url: 'https://www.ti.com/lit/an/sprabi1d/sprabi1d.pdf' }], checked: later,
+  },
+  socket: {
+    says: 'Current desktop processor sockets have well over a thousand contacts, and the processor is clamped against them by pressure instead of being soldered.',
+    sources: [{ name: 'Corsair, two processor sockets compared', url: 'https://www.corsair.com/us/en/explorer/diy-builder/cpu-coolers/lga-1851-vs-lga-1700-whats-the-difference/' }, { name: 'US patent 7,112,068: land grid array socket', url: 'https://patents.google.com/patent/US7112068B2/en' }], checked: later,
+  },
+  slots: {
+    says: 'An expansion slot carries both data and power to the card in it. Many graphics cards also need a power cable of their own.',
+    sources: [{ name: 'NVIDIA, PCI Express connector pins', url: 'https://docs.nvidia.com/networking/display/bf3dpucontroller/pinouts+description' }, { name: 'NVIDIA, power guidelines', url: 'https://images.nvidia.com/aem-dam/en-zz/Solutions/design-visualization/quadro-product-literature/DA-07261-001_v15.pdf' }], checked: later,
+  },
+  chipset: {
+    says: 'The chipset connects many of the slower devices, such as USB sockets and wired network, to the processor over one shared link.',
+    sources: [{ name: 'Intel 700 Series chipset, link to the processor', url: 'https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/700-series-chipset-family-platform-controller-hub-datasheet-volume-1-of/direct-media-interface' }, { name: 'Intel 700 Series chipset, input and output', url: 'https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/700-series-chipset-family-platform-controller-hub-datasheet-volume-1-of/flexible-high-speed-i-o' }], checked: later,
+  },
+  firmware: {
+    says: 'A flash chip on the motherboard holds the first program the processor runs when it is switched on. It sets up and tests the hardware, then starts the operating system’s loader from the drive.',
+    sources: [{ name: 'NIST, BIOS protection guidelines', url: 'https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-147.pdf' }, { name: 'Intel, minimal boot loader', url: 'https://tc.gtisc.gatech.edu/cs3210/2016/fall/r/minboot.pdf' }], checked: later,
+  },
+  crystal: {
+    says: 'A quartz crystal vibrates at a very steady rate, and the computer’s main clocks are made from it.',
+    sources: [{ name: 'NIST, quartz clocks', url: 'https://www.nist.gov/pml/time-and-frequency-division/popular-links/walk-through-time/walk-through-time-revolution' }, { name: 'Intel 12th generation Core data sheet', url: 'https://edc.intel.com/output/DownloadPdfDocument?id=8297' }], checked: later,
+  },
+  battery: {
+    says: 'A coin battery keeps the clock running while the computer is unplugged.',
+    sources: [{ name: 'Intel NUC 12 specification, clock', url: 'https://edc.intel.com/content/www/br/pt/publications/specification-nuc12dcm-nuc12edb/real-time-clock-subsystem' }, { name: 'Intel 700 Series chipset, clock', url: 'https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/700-series-chipset-family-platform-controller-hub-datasheet-volume-1-of/real-time-clock-rtc' }], checked: later,
+  },
+  vrm: {
+    says: 'Voltage regulators on the motherboard turn 12 volts into the roughly 1 volt that the processor needs.',
+    sources: [{ name: 'US patent 8,286,008: multi-phase voltage regulator on motherboard', url: 'https://patents.google.com/patent/US8286008B2/en' }, { name: 'TI, multiphase regulator design', url: 'https://www.ti.com/lit/an/slva882b/slva882b.pdf' }], checked: later,
+  },
+  cooling: {
+    says: 'An air cooler carries heat from the processor into thin metal fins, and a fan blows air across them to carry it away.',
+    sources: [{ name: 'Intel, liquid and air cooling', url: 'https://www.intel.com/content/www/us/en/gaming/resources/cpu-cooler-liquid-cooling-vs-air-cooling.html' }, { name: 'HP, computer cooling', url: 'https://www.hp.com/us-en/tech-takes/components/glossary/cooling.html' }], checked: later,
+  },
+  'heat-pipe': {
+    says: 'Inside a heat pipe a liquid evaporates at the hot end, the vapour condenses at the cool end and gives up its heat, and the liquid returns through a wick.',
+    sources: [{ name: 'Fraunhofer, how heat pipes work', url: 'https://www.heatpipes.fraunhofer.de/en/functionality.html' }], checked: later,
+  },
+  'usb-power': {
+    says: 'A USB cable carries both data and power.',
+    sources: [{ name: 'USB 2.0 specification, 4.2.1', url: 'https://www.usb.org/sites/default/files/usb_20_20240604.zip' }], checked: later,
+  },
+  network: {
+    says: 'Computers send data over networks in packets, by cable or by radio, and the network hardware can interrupt the processor when packets arrive.',
+    sources: [{ name: 'Linux Device Drivers, chapter 17', url: 'https://static.lwn.net/images/pdf/LDD3/ch17.pdf' }, { name: 'Cisco, wireless networks', url: 'https://www.cisco.com/c/en/us/solutions/small-business/resource-center/networking/wireless-network.html' }, { name: 'RFC 791, Internet Protocol', url: 'https://www.rfc-editor.org/rfc/rfc791.txt' }], checked: later,
+  },
+  resistor: {
+    says: 'A resistor limits the current that flows for a given voltage.',
+    sources: [{ name: 'UMass Amherst, Applied Electrical Engineering', url: 'https://openbooks.library.umass.edu/funee/chapter/4-2/' }], checked: later,
+  },
+  capacitor: {
+    says: 'A capacitor beside a chip stores charge and gives it back when a sudden demand for current makes the supply dip.',
+    sources: [{ name: 'US patent 10,972,083: decoupling capacitors', url: 'https://patents.google.com/patent/US10972083B2/en' }, { name: 'OpenStax University Physics 2, 8.1', url: 'https://openstax.org/books/university-physics-volume-2/pages/8-1-capacitors-and-capacitance' }], checked: later,
+  },
+  inductor: {
+    says: 'An inductor is a coil that opposes changes in current. Together with capacitors it smooths the output of a voltage regulator.',
+    sources: [{ name: 'OpenStax University Physics 2, 14.2', url: 'https://openstax.org/books/university-physics-volume-2/pages/14-2-self-inductance-and-inductors' }, { name: 'TI, understanding buck power stages', url: 'https://www.ti.com/lit/an/slva057/slva057.pdf' }], checked: later,
+  },
+  diode: {
+    says: 'A diode lets current flow easily in one direction and almost none in the other.',
+    sources: [{ name: 'OpenStax University Physics 3, 9.7', url: 'https://openstax.org/books/university-physics-volume-3/pages/9-7-semiconductor-devices' }, { name: 'Kuphaldt, Lessons In Electric Circuits III, chapter 3', url: 'https://ibiblio.org/kuphaldt/electricCircuits/Semi/SEMI_3.html' }], checked: later,
   },
 } satisfies Record<string, Claim>;
 export type ClaimId = keyof typeof CLAIMS;

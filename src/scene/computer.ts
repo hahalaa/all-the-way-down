@@ -212,9 +212,6 @@ function ports(board: THREE.Object3D): void {
   }
   port(1.93, 0.16, 0.13, 0.25);
   for (const y of [1.7, 1.57, 1.44]) for (const z of [0.08, 0.2]) rod(board, metal, [-0.02, y, z], 0.045, 0.24, [0, 0, Math.PI / 2]);
-  // The cover over the ports.
-  box(board, mats.shroud, [0.22, 2.24, 0.3], [0.44, 1.5, 0.04], 0.018);
-  box(board, mats.shroud, [0.42, 2.24, 0.16], [0.04, 1.5, 0.28], 0.012);
 }
 
 function slot(board: THREE.Object3D, x: number, y: number, len: number): void {
@@ -358,6 +355,8 @@ function cooler(): THREE.Group {
   for (const x of [-0.13, -0.045, 0.045, 0.13]) for (const s of [-1, 1]) {
     const y = s * (0.3 + Math.abs(x) * 0.9);
     tube(g, mats.copper, [[x, 0, 0.12], [x, s * 0.16, 0.12], [x * 1.4, y * 0.92, 0.2], [x * 1.4, y, 0.34], [x * 1.4, y, 0.8], [x * 1.4, y, 1.56]], 0.03, 12);
+    // The closed end of the pipe, which stands out of the last fin.
+    mesh(g, new THREE.SphereGeometry(0.031, 20, 12), mats.copper, [x * 1.4, y, 1.555]);
   }
   box(g, mats.steel, [0, 0, 0.19], [0.1, 0.95, 0.025], 0.008);
   bake(g);
@@ -388,8 +387,12 @@ export async function buildComputer() {
   const group = new THREE.Group();
   const inside = put(group, new THREE.Group());
 
+  /** Everything that can be lifted away or taken apart, by name. Each is joined into as few meshes as possible by itself. */
+  const pieces: Record<string, THREE.Object3D> = {};
+  const piece = (name: string, parent: THREE.Object3D = inside) => (pieces[name] = put(parent, new THREE.Group()));
+
   // --- The board and everything that never moves on it
-  const board = put(inside, new THREE.Group());
+  const board = piece('board');
   const face = printed(boardPrint(),
     { base: ['#0a1216', '#6f8159'], r: ['#8a5230', '#93a274'], g: ['#d3a24a', '#dcae55'], b: ['#8794a0', '#f3e7cc'] },
     { metalG: 1, metalR: 0.55, bump: 1.1, rough: 0.5 });
@@ -397,18 +400,23 @@ export async function buildComputer() {
   sheet(board, face, [BOARD.w / 2, BOARD.h / 2, 0], BOARD.w, BOARD.h);
   smallParts(board);
   ports(board);
+  // The cover over the ports.
+  const cover = piece('cover');
+  box(cover, mats.shroud, [0.22, 2.24, 0.3], [0.44, 1.5, 0.04], 0.018);
+  box(cover, mats.shroud, [0.42, 2.24, 0.16], [0.04, 1.5, 0.28], 0.012);
   for (const [x, y] of HOLES) {
     rod(board, mats.steel, [x, y, 0.012], 0.036, 0.022, [Math.PI / 2, 0, 0], 20);
     box(board, mats.plastic, [x, y, 0.0235], [0.036, 0.007, 0.002], 0, [0, 0, x * 7]);
     box(board, mats.plastic, [x, y, 0.0235], [0.007, 0.036, 0.002], 0, [0, 0, x * 7]);
   }
   // Heatsinks over the voltage regulators.
+  const sinks = piece('sinks');
   const ridged = (x: number, y: number, w: number, h: number, across: boolean) => {
-    box(board, mats.aluminium, [x, y, 0.09], [w, h, 0.14], 0.012);
+    box(sinks, mats.aluminium, [x, y, 0.09], [w, h, 0.14], 0.012);
     const n = Math.floor((across ? w : h) / 0.045);
     for (let i = 0; i < n; i++) {
       const o = (i + 0.5) / n - 0.5;
-      box(board, mats.aluminium, [x + (across ? o * w * 0.94 : 0), y + (across ? 0 : o * h * 0.94), 0.22], across ? [0.018, h * 0.94, 0.16] : [w * 0.94, 0.018, 0.16], 0.004);
+      box(sinks, mats.aluminium, [x + (across ? o * w * 0.94 : 0), y + (across ? 0 : o * h * 0.94), 0.22], across ? [0.018, h * 0.94, 0.16] : [w * 0.94, 0.018, 0.16], 0.004);
     }
   };
   ridged(0.5, 2.13, 0.13, 0.92, false);
@@ -424,17 +432,26 @@ export async function buildComputer() {
   slot(board, 0.55, 0.44, 0.89);
   slot(board, 0.55, 0.84, 0.25);
   // Chipset under its own flat heatsink
-  box(board, mats.aluminium, [1.95, 0.57, 0.05], [0.52, 0.52, 0.08], 0.02);
-  for (let i = 0; i < 5; i++) box(board, mats.shellDark, [1.95 + (i - 2) * 0.09, 0.57, 0.0905], [0.012, 0.42, 0.003], 0, [0, 0, -0.5]);
+  const hub = piece('chipset');
+  box(hub, mats.aluminium, [1.95, 0.57, 0.05], [0.52, 0.52, 0.08], 0.02);
+  for (let i = 0; i < 5; i++) box(hub, mats.shellDark, [1.95 + (i - 2) * 0.09, 0.57, 0.0905], [0.012, 0.42, 0.003], 0, [0, 0, -0.5]);
   // Coin battery, firmware chip, clock crystal, sound chip, network chip
   rod(board, mats.plastic, [1.3, 0.25, 0.02], 0.115, 0.04, [Math.PI / 2, 0, 0], 40);
-  rod(board, mats.steel, [1.3, 0.25, 0.035], 0.1, 0.032, [Math.PI / 2, 0, 0], 48);
+  rod(piece('battery'), mats.steel, [1.3, 0.25, 0.035], 0.1, 0.032, [Math.PI / 2, 0, 0], 48);
   chip(board, [1.6, 0.19, 0], 0.05, 0.05, ['FLASH', '32 MB'], true);
   box(board, mats.steel, [1.62, 0.72, 0.014], [0.034, 0.12, 0.028], 0.012);
   chip(board, [0.32, 0.44, 0], 0.07, 0.07, ['AUDIO'], true);
-  chip(board, [0.42, 1.12, 0], 0.08, 0.08, ['NETWORK', '2.5G']);
+  chip(board, [0.38, 1.36, 0], 0.08, 0.08, ['NETWORK', '2.5G']);
   chip(board, [2.1, 1.5, 0], 0.09, 0.09, ['SUPER', 'I/O'], true);
   chip(board, [0.62, 2.62, 0], 0.06, 0.06, ['PWM', '14 PH']);
+  // The Wi-Fi module: a small card under a metal lid, with two gold sockets for its aerials.
+  box(board, mats.substrate, [0.36, 1.62, 0.03], [0.22, 0.3, 0.008]);
+  box(board, mats.steel, [0.36, 1.59, 0.04], [0.17, 0.2, 0.014], 0.004);
+  for (const x of [0.32, 0.4]) rod(board, mats.gold, [x, 1.725, 0.038], 0.011, 0.012, [Math.PI / 2, 0, 0], 16);
+  // A diode beside the power plug. The pale band marks the end the current leaves by.
+  box(board, mats.epoxy, [2.2, 2.62, 0.013], [0.045, 0.027, 0.02], 0.003);
+  box(board, mats.plasticPale, [2.214, 2.62, 0.0135], [0.007, 0.0272, 0.0205]);
+  for (const x of [-1, 1]) box(board, mats.solder, [2.2 + x * 0.026, 2.62, 0.004], [0.014, 0.018, 0.006]);
   // Power, drive and front panel connectors
   box(board, mats.plasticPale, [2.33, 2.2, 0.07], [0.1, 0.53, 0.14], 0.008);
   box(board, mats.plastic, [0.56, 2.93, 0.07], [0.19, 0.1, 0.14], 0.008);
@@ -446,13 +463,13 @@ export async function buildComputer() {
     copies(board, unitBox, mats.gold, pins);
   }
   // Solid-state drive, lying flat in its own slot
-  const drive = put(board, new THREE.Group(), [0.72, 0.265, 0.026]);
+  const drive = put(piece('ssd'), new THREE.Group(), [0.72, 0.265, 0.026]);
   box(drive, mats.substrate, [0, 0, 0], [0.8, 0.22, 0.008]);
   chip(drive, [-0.22, 0, 0.004], 0.13, 0.13, ['CONTROLLER']);
   for (const x of [0.02, 0.2]) chip(drive, [x, 0, 0.004], 0.14, 0.18, ['FLASH', '1 TB']);
   box(board, mats.plastic, [0.3, 0.265, 0.025], [0.06, 0.24, 0.05], 0.004);
   // A second drive slot, under its own metal cover
-  box(board, mats.aluminium, [0.98, 1.475, 0.04], [0.84, 0.23, 0.05], 0.012);
+  box(piece('plate'), mats.aluminium, [0.98, 1.475, 0.04], [0.84, 0.23, 0.05], 0.012);
   rod(board, mats.steel, [1.13, 0.265, 0.025], 0.028, 0.035, [Math.PI / 2, 0, 0], 16);
   // The processor's socket: a metal frame around a bed of contacts
   const [cx, cy] = CPU;
@@ -466,24 +483,33 @@ export async function buildComputer() {
   const contacts: Spot[] = [];
   for (let i = 0; i < 40; i++) for (let j = 0; j < 40; j++) if (Math.abs(i - 19.5) > 6 || Math.abs(j - 19.5) > 6) contacts.push({ at: [cx + (i - 19.5) * 0.0094, cy + (j - 19.5) * 0.0094, 0.025], size: [0.0042, 0.0042, 0.003] });
   copies(board, unitBox, mats.gold, contacts);
-  bake(board);
+  for (const p of Object.values(pieces)) bake(p);
 
   await breathe();
   // --- Parts that lift out
-  const cool = put(inside, cooler(), [cx, cy, 0]);
+  const cool = (pieces.cooler = put(inside, cooler(), [cx, cy, 0]));
   const sticks = STICKS.map((x) => {
     const s = memoryStick();
     put(inside, s.group, [x, STICK.y, STICK.z]).quaternion.copy(STICK_TURN);
     return s;
   });
-  const card = put(inside, graphicsCard(), [-0.02, 1.2, 0.06]);
+  pieces['memory-stick'] = sticks[1].group;
+  pieces.stick = sticks[0].group;
+  const card = (pieces['graphics-card'] = put(inside, graphicsCard(), [-0.02, 1.2, 0.06]));
 
   await breathe();
   // --- The case
-  const shell = put(group, new THREE.Group());
+  const shell = put(group, new THREE.Group()), loose: THREE.Object3D[] = [];
+  /** A part of the case that comes away. */
+  const panel = (name: string) => {
+    const p = piece(name);
+    loose.push(p);
+    return p;
+  };
+  const roof = panel('roof'), front = panel('front'), rear = panel('rear'), floor = panel('shroud');
   const X0 = -0.2, X1 = 4.1, Y0 = -1.25, Y1 = 3.5, Z0 = -0.35, Z1 = 1.86;
   const mx = (X0 + X1) / 2, my = (Y0 + Y1) / 2, mz = (Z0 + Z1) / 2, W = X1 - X0, H = Y1 - Y0, D = Z1 - Z0;
-  box(shell, mats.shell, [mx, Y1, mz], [W, 0.05, D], 0.02);
+  box(roof, mats.shell, [mx, Y1, mz], [W, 0.05, D], 0.02);
   box(shell, mats.shell, [mx, Y0, mz], [W, 0.05, D], 0.02);
   box(shell, mats.shell, [mx, my, Z0], [W, H, 0.03]);
   box(shell, mats.shellDark, [mx, my, -0.06], [W - 0.1, H - 0.1, 0.025]);
@@ -499,37 +525,38 @@ export async function buildComputer() {
   // Vents in the roof
   const vents: Spot[] = [];
   for (let i = 0; i < 44; i++) vents.push({ at: [mx - 1.5 + i * 0.07, Y1 + 0.026, mz], size: [0.03, 0.002, D * 0.72] });
-  copies(shell, unitBox, mats.epoxy, vents);
+  copies(roof, unitBox, mats.epoxy, vents);
   // Back panel with its expansion slots
-  box(shell, mats.shell, [X0, 0.25, mz], [0.03, 2.9, D]);
-  box(shell, mats.shell, [X0, 3.3, mz], [0.03, 0.4, D]);
-  for (let i = 0; i < 7; i++) box(shell, mats.steel, [X0 + 0.02, 1.16 - i * 0.203, 0.7], [0.015, 0.17, 1.2]);
+  box(rear, mats.shell, [X0, 0.25, mz], [0.03, 2.9, D]);
+  box(rear, mats.shell, [X0, 3.3, mz], [0.03, 0.4, D]);
+  for (let i = 0; i < 7; i++) box(rear, mats.steel, [X0 + 0.02, 1.16 - i * 0.203, 0.7], [0.015, 0.17, 1.2]);
   // Front: a frame with a fine mesh, three fans behind it
-  for (const s of [Z0 + 0.06, Z1 - 0.05]) box(shell, mats.shell, [X1, my, s], [0.14, H + 0.05, 0.12], 0.03);
-  for (const s of [Y0 + 0.03, Y1 - 0.03]) box(shell, mats.shell, [X1, s, mz], [0.14, 0.12, D], 0.03);
+  for (const s of [Z0 + 0.06, Z1 - 0.05]) box(front, mats.shell, [X1, my, s], [0.14, H + 0.05, 0.12], 0.03);
+  for (const s of [Y0 + 0.03, Y1 - 0.03]) box(front, mats.shell, [X1, s, mz], [0.14, 0.12, D], 0.03);
   const slats: Spot[] = [];
   for (let i = 0; i < 60; i++) slats.push({ at: [X1 + 0.02, my, Z0 + 0.14 + i * ((D - 0.28) / 59)], size: [0.05, H - 0.1, 0.014] });
-  copies(shell, unitBox, mats.mesh, slats);
-  const fans = [0.32, 1.56, 2.8].map((y) => fan(shell, [X1 - 0.24, y, 0.84], 1.2, [0, Math.PI / 2, 0]));
-  fans.push(fan(shell, [X0 + 0.15, 2.18, 0.98], 1.2, [0, Math.PI / 2, 0]));
+  copies(front, unitBox, mats.mesh, slats);
+  const intake = panel('fans'), exhaust = panel('exhaust');
+  const fans = [0.32, 1.56, 2.8].map((y) => fan(intake, [X1 - 0.24, y, 0.84], 1.2, [0, Math.PI / 2, 0]));
+  fans.push(fan(exhaust, [X0 + 0.15, 2.18, 0.98], 1.2, [0, Math.PI / 2, 0]));
   // Power supply under its cover
-  box(shell, mats.shroud, [mx, -0.36, mz + 0.1], [W - 0.12, 0.03, D - 0.3], 0.01);
-  box(shell, mats.shroud, [mx + 0.62, -0.79, Z1 - 0.13], [W - 1.42, 0.84, 0.03], 0.01);
-  const supply = put(shell, new THREE.Group(), [0.62, -0.79, 0.95]);
+  box(floor, mats.shroud, [mx, -0.36, mz + 0.1], [W - 0.12, 0.03, D - 0.3], 0.01);
+  box(floor, mats.shroud, [mx + 0.62, -0.79, Z1 - 0.13], [W - 1.42, 0.84, 0.03], 0.01);
+  const supply = put(panel('power-supply'), new THREE.Group(), [0.62, -0.79, 0.95]);
   box(supply, mats.shellDark, [0, 0, 0], [1.4, 0.8, 1.5], 0.02);
   for (let i = 0; i < 9; i++) box(supply, mats.mesh, [-0.5 + i * 0.12, 0, 0.752], [0.05, 0.62, 0.004]);
   for (const x of [X0 + 0.35, X1 - 0.35]) for (const z of [Z0 + 0.3, Z1 - 0.3]) box(shell, mats.plastic, [x, Y0 - 0.06, z], [0.4, 0.09, 0.2], 0.03);
   for (const z of [Z1 - 0.03]) for (const y of [Y0 + 0.03, Y1 - 0.03]) box(shell, mats.shell, [mx, y, z], [W, 0.09, 0.07], 0.02);
   box(shell, mats.shell, [X0 + 0.03, my, Z1 - 0.03], [0.09, H, 0.07], 0.02);
   // A plain light strip along the roof, so the inside can be seen at night
-  cables(shell);
-  bake(shell);
-  const strip = box(shell, lightStrip, [mx + 0.1, Y1 - 0.045, Z1 - 0.16], [3.4, 0.02, 0.03]);
+  const wires = panel('cables');
+  cables(wires);
+  for (const p of [shell, ...loose]) bake(p);
+  const strip = box(roof, lightStrip, [mx + 0.1, Y1 - 0.045, Z1 - 0.16], [3.4, 0.02, 0.03]);
   strip.castShadow = false;
-  const lights = [[0.7, 3.2, 2.2, 1.5], [3.0, 2.6, 1.9, 1.1], [1.5, -0.1, 1.7, 0.7]].map(([x, y, z, k], i) => {
+  [[0.7, 3.2, 2.2, 1.5], [3.0, 2.6, 1.9, 1.1], [1.5, -0.1, 1.7, 0.7]].forEach(([x, y, z, k], i) => {
     const l = put(group, new THREE.PointLight(i === 1 ? '#ffc48a' : '#c4d6ff', 1, 9, 1.5), [x, y, z]);
     onTheme((t) => (l.intensity = k * mix(8, 0.35, t)));
-    return l;
   });
 
   // --- The glass side, hinged at the back edge
@@ -570,5 +597,5 @@ export async function buildComputer() {
   // Parts without a name that look like something a name could belong to: two drive covers, the battery and the card slots at the back.
   const others = [block(2.91, 1.12, -0.06, 3.53, 1.98, 0.03), block(2.91, 0.07, -0.06, 3.53, 0.93, 0.03), block(1.18, 0.13, 0, 1.42, 0.37, 0.06), block(-0.2, -0.1, 0.1, -0.16, 1.25, 1.3)];
 
-  return { group, inside, board, lights, outlines, others, cooler: cool, sticks, card, door, clearPane, paths, fans: [...fans, ...(cool.userData.fans as THREE.Object3D[]), ...(card.userData.fans as THREE.Object3D[])] };
+  return { group, inside, pieces, outlines, others, cooler: cool, sticks, card, door, clearPane, paths, fans: [...fans, ...(cool.userData.fans as THREE.Object3D[]), ...(card.userData.fans as THREE.Object3D[])] };
 }

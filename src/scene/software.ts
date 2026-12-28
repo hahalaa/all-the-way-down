@@ -405,7 +405,7 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
   let frames: number[] = [];
 
   return {
-    group: g, open,
+    group: g, open, stick: stick.group,
     prepare(journey: Journey, pageFrames: number[]) {
       j = journey;
       frames = pageFrames;

@@ -126,7 +126,8 @@ function storyBody(s: Stop, at: number): Node[] {
     );
     body.push(nav);
   }
-  if (last || !at) body.push(button('Play with the stack and the heap', () => travel('playground')));
+  if (s.id === 'computer') body.push(button('Look around in here yourself', () => travel('part-case')));
+  if (last || !at) body.push(button('Take the computer apart yourself', () => travel('part-case')), button('Play with the stack and the heap', () => travel('playground')));
   return body;
 }
 
@@ -188,8 +189,8 @@ function begin(letter: string): void {
   travel(STOPS[1].id);
 }
 
-/** Go to a stop of the story or to another page. */
-function travel(to: string, { cut = false, step = true, own = '' } = {}): void {
+/** Go to a stop of the story or to another page. `by` moves the camera there in another way than a flight. */
+function travel(to: string, { cut = false, step = true, own = '', by = undefined as (() => void) | undefined } = {}): void {
   if (stopAt(to) < 0 && !rooms) return void fetching.then((r) => (rooms = r) && travel(to, { cut, step, own }));
   const was = here.place;
   here.place = to;
@@ -199,7 +200,7 @@ function travel(to: string, { cut = false, step = true, own = '' } = {}): void {
   room = stopAt() < 0 ? rooms!.open(to, { own, save: (text) => {
     here.own = text;
     writeLink();
-  }, redraw: showCaption, travel, director: () => (director?.stop === to && !still ? director : undefined) }) : undefined;
+  }, redraw: showCaption, travel: (place) => travel(place), dive, director: () => (director?.place === to && !still ? director : undefined) }) : undefined;
   writeLink(step && to !== was);
   if (drawFlat) {
     drawFlat();
@@ -213,16 +214,24 @@ function travel(to: string, { cut = false, step = true, own = '' } = {}): void {
   caption.querySelector<HTMLElement>('h1, h2')?.focus({ preventScroll: true });
   fit();
   // While the still fades, the camera belongs to it. The flight starts when it has gone.
-  if (!still) fly(cut);
+  if (!still) (by ?? fly)(cut);
+}
+/** Set off for a part and let the visitor's scrolling move the camera along. Scrolling back undoes it. */
+function dive(to: string): void {
+  const was = { ...here }, d = director!;
+  travel(to, { by: () => d.dive(to, room!.scene ?? to, room!.focus, () => travel(was.place, { step: false, own: was.own, by: () => showCaption() })) });
 }
 
 /** Send the camera to where the words already are. Some places are still being built when the first picture appears. */
 function fly(cut = false): void {
-  const d = director!, to = here.place;
+  const d = director!, to = here.place, scene = room?.scene ?? to;
+  if (rooms) d.learn(rooms.PARTS);
   // Another choice may have been made while this one was being built.
-  if (!d.has(to)) return void waiting.push(() => here.place === to && d.stop !== to && fly(cut));
+  if (!d.has(scene)) return void waiting.push(() => here.place === to && d.place !== to && fly(cut));
   d.pace = 1;
-  d.go(to, { cut, calm: calm.matches });
+  d.go(scene, { cut, calm: calm.matches, place: to, focus: room?.focus });
+  // What the page says may depend on what the picture can do.
+  if (room) showCaption();
   room?.live?.(d);
   const { time, look } = wanted;
   wanted = {};
@@ -260,14 +269,21 @@ function fillMenu(): void {
     navigator.clipboard?.writeText(text).then(() => (copy.textContent = 'Copied'), () => prompt('Copy this link:', text));
   }, 'plain');
   $('choices').replaceChildren(
-    go('Follow a key press', 'desk'), go('Play with the stack and the heap', 'playground'), el('hr'),
+    ...(rooms ? [rooms.finder((place) => {
+      menu.open = false;
+      travel(place);
+    })] : []),
+    go('Follow a key press', 'desk'), go('Look around the desk and the computer', 'part-desk'), go('Take the computer apart', 'apart'), go('Play with the stack and the heap', 'playground'), el('hr'),
     copy, button('Sources, and what is a model', () => {
       menu.open = false;
       showSources();
     }, 'plain'),
   );
 }
-menu.addEventListener('toggle', () => menu.open && fillMenu());
+menu.addEventListener('toggle', () => {
+  if (!menu.open) $('choices').replaceChildren();
+  else if (!$('choices').childElementCount) fillMenu();
+});
 addEventListener('pointerdown', (e) => !menu.contains(e.target as Node) && (menu.open = false));
 
 addEventListener('keydown', (e) => {
@@ -278,6 +294,12 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('sources').open || menu.open) return;
   const at = stopAt(), typing = at === 0 || at === STOPS.length - 1;
   if (e.target instanceof HTMLInputElement) return;
+  if (e.key === '/' && rooms) {
+    e.preventDefault();
+    menu.open = true;
+    fillMenu();
+    return document.getElementById('find')!.focus();
+  }
   if (typing && /^[a-z]$/i.test(e.key)) begin(e.key.toLowerCase());
   else if (e.key === ' ' && !(e.target as HTMLElement).closest('button, summary, a')) {
     e.preventDefault();
@@ -329,30 +351,57 @@ new ResizeObserver(fit).observe(caption);
 // ---------------------------------------------------------------- Looking around
 
 const held = new Map<number, { x: number; y: number }>();
+/** Where the only finger or button went down, until it has moved too far to be a click. */
+let press: { x: number; y: number } | undefined;
+const free = () => (director && !still && room?.zoom && director.place === here.place ? director : undefined);
 view.addEventListener('pointerdown', (e) => {
   view.setPointerCapture(e.pointerId);
   held.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  press = held.size === 1 ? { x: e.clientX, y: e.clientY } : undefined;
 });
 for (const n of ['pointerup', 'pointercancel'] as const) view.addEventListener(n, (e) => held.delete(e.pointerId));
+view.addEventListener('pointerup', (e) => {
+  const d = press && free(), hit = d && !d.stage.flying && !d.held && d.partAt(e.clientX, e.clientY);
+  press = undefined;
+  if (hit && `part-${hit}` !== here.place) travel(`part-${hit}`);
+});
 const limit = (v: number, by: number) => Math.max(-by, Math.min(by, v));
+function zoom(by: number, x: number, y: number): void {
+  if (!director) return;
+  const d = free(), { look } = director.stage;
+  if (d) room!.zoom!(d, by, x, y);
+  else look.zoom = limit(look.zoom + by, 0.7);
+}
 view.addEventListener('pointermove', (e) => {
   const p = held.get(e.pointerId);
-  if (!p || !director) return;
-  const { look } = director.stage;
+  if (!p) return point(e);
+  if (!director) return;
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) press = undefined;
+  const { look } = director.stage, x = e.clientX - p.x, y = e.clientY - p.y;
   const others = [...held.entries()].filter(([id]) => id !== e.pointerId);
   if (others.length) {
     const o = others[0][1];
-    look.zoom = limit(look.zoom - Math.log(Math.hypot(e.clientX - o.x, e.clientY - o.y) / Math.max(1, Math.hypot(p.x - o.x, p.y - o.y))), 0.7);
-  } else {
-    look.yaw = limit(look.yaw - (e.clientX - p.x) * 0.004, 0.55);
-    look.pitch = limit(look.pitch + (e.clientY - p.y) * 0.003, 0.3);
-    look.pitch = Math.max(look.pitch, here.place === 'desk' || here.place === 'return' ? -0.08 : -0.3);
+    zoom(-Math.log(Math.hypot(e.clientX - o.x, e.clientY - o.y) / Math.max(1, Math.hypot(p.x - o.x, p.y - o.y))), (e.clientX + o.x) / 2, (e.clientY + o.y) / 2);
+  } else if (!room?.drag?.(director, x, y)) {
+    look.yaw = limit(look.yaw - x * 0.004, 0.55);
+    look.pitch = limit(look.pitch + y * 0.003, 0.3);
+    look.pitch = Math.max(look.pitch, DESKS.includes(here.place) ? -0.08 : -0.3);
   }
   held.set(e.pointerId, { x: e.clientX, y: e.clientY });
 });
-view.addEventListener('wheel', (e) => {
-  if (director) director.stage.look.zoom = limit(director.stage.look.zoom + e.deltaY * 0.0012, 0.7);
-}, { passive: true });
+/** From these places the camera would go through the desk. */
+const DESKS = ['desk', 'return', 'part-desk'];
+view.addEventListener('wheel', (e) => zoom(e.deltaY * (e.deltaMode ? 0.03 : 0.0012) * (e.ctrlKey ? 6 : 1), e.clientX, e.clientY), { passive: true });
+
+/** The name of the part under the mouse. */
+function point(e: PointerEvent): void {
+  const d = e.pointerType === 'mouse' && free(), hit = d && !d.stage.flying && !d.held ? d.partAt(e.clientX, e.clientY) : undefined;
+  const over = $('over'), text = hit && `part-${hit}` !== here.place && !document.querySelector(`#labels [data-id="${hit}"]`) ? rooms!.PARTS.get(hit)!.name : '';
+  view.style.cursor = hit && `part-${hit}` !== here.place ? 'pointer' : '';
+  over.textContent = text;
+  over.style.transform = `translate(${Math.min(e.clientX + 16, innerWidth - 190)}px, ${e.clientY + 18}px)`;
+}
+view.addEventListener('pointerleave', () => ($('over').textContent = ''));
 
 let part: string | undefined;
 function choosePart(id: string): void {
@@ -445,17 +494,18 @@ function run(look: typeof import('./scene/look')): void {
     if (t !== goal) look.setThemeMix(calm.matches ? goal : goal > t ? Math.min(1, t + dt / 2.4) : Math.max(0, t - dt / 2.4));
     still?.handOver(d, dt);
     if (landing && d.time >= 0 && !d.stage.flying) {
-      if (landing.place === d.stop) {
+      if (landing.place === d.place) {
         d.pace = 0;
         d.scrub(landing.time);
       }
       landing = undefined;
     }
     d.frame(dt);
-    placeNames(d, here.place === 'computer' ? choosePart : undefined, part);
+    if (room?.names && d.place === here.place) placeNames(d, room.names(d), room.choose, room.picked);
+    else placeNames(d, d.labels(), here.place === 'computer' ? choosePart : undefined, part);
     showRuler(d.stage.scaleOf * 0.1 * innerWidth);
     showTime(d);
-    $('slow').classList.toggle('ahead', d.stage.flying || d.stop !== here.place);
+    $('slow').classList.toggle('ahead', d.stage.flying || d.place !== here.place);
     readGate();
     // More than one frame in ten is late.
     if (late > 9) d.stage.soften();
@@ -470,7 +520,7 @@ function run(look: typeof import('./scene/look')): void {
       still?.remove();
       still = undefined;
       // Whoever pressed a letter or followed a link to another place travels there from the desk.
-      if (d.stop !== here.place || wanted.look) fly();
+      if (d.place !== here.place || wanted.look) fly();
       if (Object.keys(early).length) {
         Object.assign(d.now, early);
         d.take(early);

@@ -74,15 +74,18 @@ test('the size box has no blank lines during a flight', async ({ page }) => {
   await open(page, '#system/a/night');
   await expect(page.locator('#slow')).toBeVisible();
   await page.locator('.go').click();
-  await page.waitForTimeout(700);
-  for (let i = 0; i < 8; i++) {
-    const blank = await page.locator('#gauge').evaluate((g) => {
-      const css = getComputedStyle(g);
-      return g.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - document.getElementById('ruler')!.offsetHeight;
-    });
-    expect(blank).toBeLessThan(2);
-    await page.waitForTimeout(150);
-  }
+  // Every frame until the camera lands, once the line has had time to close.
+  const blank = await page.evaluate(() => new Promise<number[]>((done) => {
+    const g = document.getElementById('gauge')!, css = getComputedStyle(g), from = performance.now(), seen: number[] = [];
+    const look = () => {
+      if (!document.getElementById('slow')!.classList.contains('ahead')) return done(seen);
+      if (performance.now() - from > 700) seen.push(g.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - document.getElementById('ruler')!.offsetHeight);
+      requestAnimationFrame(look);
+    };
+    look();
+  }));
+  expect(blank.length).toBeGreaterThan(5);
+  expect(Math.max(...blank)).toBeLessThan(2);
 });
 
 test('the words on the cards stay readable while the light changes', async ({ page }) => {

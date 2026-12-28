@@ -462,6 +462,16 @@ export async function buildRoom(scene: THREE.Scene, clock: { value: number }) {
   rod(things, mats.plastic, [1.35, 0.178, 1.55], 0.055, 0.04, [0, 0, Math.PI / 2], 24);
   box(things, mats.mesh, [1.35, 0.186, 1.5], [0.012, 0.04, 0.4], 0, [-0.2, 0, 0]);
   lamp(things);
+  // A pair of small speakers under the monitor
+  for (const x of [-2.1, 2.1]) {
+    const g = put(things, new THREE.Group(), [SCREEN.at.x + x, 0, -1.15], [0, -x * 0.1, 0]);
+    box(g, mats.shell, [0, 0.46, 0], [0.62, 0.86, 0.6], 0.05);
+    for (const [y, r] of [[0.33, 0.21], [0.7, 0.085]]) {
+      const cone = [[0, -0.05], [r * 0.3, -0.055], [r * 0.32, -0.07], [r * 0.82, -0.005], [r * 0.9, 0.012], [r, 0], [r * 1.12, 0.006], [r * 1.14, 0]].map(([a, b]) => new THREE.Vector2(a, b));
+      mesh(g, new THREE.LatheGeometry(cone, 40), mats.mesh, [0, y, 0.302], [Math.PI / 2, 0, 0]);
+      mesh(g, new THREE.SphereGeometry(r * 0.3, 20, 10, 0, 7, 0, 1.4), mats.shellDark, [0, y, 0.255 + r * 0.05], [Math.PI / 2, 0, 0]);
+    }
+  }
   // A shelf above the computer
   const shelf = put(things, new THREE.Group(), [5.4, 6.35, -4.05]);
   box(shelf, mats.frame, [0, 0, 0], [5.4, 0.14, 0.95], 0.02);

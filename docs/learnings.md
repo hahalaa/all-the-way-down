@@ -34,3 +34,6 @@
 - A scene that arrives while the picture is live has to be compiled and drawn once out of sight first, one mesh at a time between frames. `Stage.adopt` does this.
 - RISC-V's official tests need a loader and a way to report pass or fail for each new platform. `scripts/riscv-tests.mjs` builds them with Zig, which includes the assembler, so nothing has to be installed.
 - `vite preview` refuses to start twice in one project. Serve a second build with `python3 -m http.server`.
+- A camera flight that waits for scrolling needs a timer from the moment it starts. Someone who stops scrolling at that moment sends no further event, and the picture hangs just off its old place.
+- In a browser test, a page's heading changes one frame before the camera sets off, so names from the last place are still there. Wait until the picture has stayed still, or the test reads the wrong dot.
+- A `details` element reports `toggle` a moment after it opens. Anything typed in between is lost, so fill and focus it in the same step as opening it.

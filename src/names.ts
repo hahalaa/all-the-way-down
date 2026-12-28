@@ -1,6 +1,7 @@
 /** The names pinned to parts of the picture, with a line from each to its dot. */
 import type { Vector3 } from 'three';
 import { arrange, boxOf, cost, joint, type Box, type Field, type Named, type Point } from './labels';
+import type { Label } from './scene/exhibit';
 import type { Director } from './scene/journey';
 import { $, calm, caption, el } from './ui';
 
@@ -14,6 +15,7 @@ tags.append(lines);
 type Tag = { tag: HTMLElement; marks: SVGElement[]; at: Point; goal: Point };
 function tagFor(l: { id: string; text: string }, choose?: (id: string) => void): Tag {
   const tag = choose ? el('button', { type: 'button', className: 'tag', textContent: l.text, onclick: () => choose(l.id) }) : el('span', { className: 'tag', textContent: l.text });
+  tag.dataset.id = l.id;
   // A light line inside a dark one, so that it shows on any background.
   const marks = ['line', 'line', 'circle'].map((kind) => document.createElementNS(NS, kind));
   marks[0].classList.add('edge');
@@ -26,8 +28,8 @@ function tagFor(l: { id: string; text: string }, choose?: (id: string) => void):
 /** The names now showing, with how bad their places were when chosen. */
 let chosen = { key: '', cost: 0 };
 /** Put the names in the window. `choose` makes them buttons, and `picked` is the one that is chosen. */
-export function placeNames(director: Director, choose?: (id: string) => void, picked?: string): void {
-  const { stage } = director, list = stage.flying ? [] : director.labels();
+export function placeNames(director: Director, labels: Label[], choose?: (id: string) => void, picked?: string): void {
+  const { stage } = director, list = stage.flying ? [] : labels;
   const live = new Set(list.map((l) => l.id));
   for (const [id, s] of shown) if (!live.has(id)) {
     for (const e of [s.tag, ...s.marks]) {
@@ -47,10 +49,11 @@ export function placeNames(director: Director, choose?: (id: string) => void, pi
     taken: [...['name', 'theme', 'gauge', 'depth'].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width).map((r) => ({ x: r.x - 6, y: r.y - 6, w: r.width + 12, h: r.height + 12 })), ...director.uncovered().map(around)],
   };
   const tagged = list.map((l) => shown.get(l.id) ?? shown.set(l.id, tagFor(l, choose)).get(l.id)!);
+  for (const [i, { tag }] of tagged.entries()) if (tag.textContent !== list[i].text) tag.textContent = list[i].text;
   const names: Named[] = list.map((l, i) => ({ dot: stage.project(l.at) ?? { x: -99, y: -99 }, w: tagged[i].tag.offsetWidth, h: tagged[i].tag.offsetHeight, part: l.part.map(around) }));
   const total = () => names.reduce((sum, _, i) => sum + cost(names, tagged.map((s) => s.goal), i, field), 0);
   // Names keep their places while the view drifts, and look for new ones only when something gets in the way.
-  const key = [...live, innerWidth, innerHeight, Math.round(c.top)].join();
+  const key = [...live, list.map((l) => l.text), innerWidth, innerHeight, Math.round(c.top)].join();
   if (key !== chosen.key || total() > chosen.cost + 60) {
     arrange(names, field).forEach((spot, i) => (tagged[i].goal = spot));
     chosen = { key, cost: total() };

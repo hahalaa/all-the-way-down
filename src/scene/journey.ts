@@ -14,8 +14,10 @@ import { NotesApp, REGIONS, takeJourney, type Journey } from '../model/app';
 import { PARTS } from '../content/stops';
 import { SUPPLY } from '../model/logic';
 import { DESK, shapeOf, type Free } from '../content/desk';
+import type { Part, Space } from '../parts';
+import type { Links } from './links';
 
-const REST: Moves = { key: 0, door: 0, cooler: 0, lid: 0, turn: 0, rise: 0, system: 0, heap: 0, lens: 0, chip: 0, quiet: 0 };
+const REST: Moves = { key: 0, door: 0, cooler: 0, lid: 0, turn: 0, rise: 0, system: 0, heap: 0, lens: 0, chip: 0, quiet: 0, apart: 0, ports: 0 };
 const OPEN: Moves = { door: 1 };
 const STATES: Record<string, Moves> = {
   desk: {}, key: { key: 1 }, computer: OPEN,
@@ -26,10 +28,32 @@ const STATES: Record<string, Moves> = {
   lens: { ...OPEN, cooler: 1, lens: 1 },
   cells: { ...OPEN, cooler: 1, lens: 1, chip: 1, quiet: 1 },
   pixel: {}, return: {},
+  // For looking around: the bare chip, a memory stick on its own, one of its chips opened, and the whole computer taken apart.
+  die: { ...OPEN, cooler: 1, lid: 1, turn: 1 }, stick: { ...OPEN, cooler: 1, lens: 1, quiet: 1 }, opened: { ...OPEN, cooler: 1, lens: 1, quiet: 1, chip: 1 },
+  apart: { door: 1, apart: 1 },
+};
+/** How far each piece moves when the computer is taken apart, and how far through the move it starts. */
+const APART: Record<string, [V3, number]> = {
+  door: [[-0.2, 0, 1.2], 0], roof: [[0, 1.15, 0], 0.05], front: [[1.5, 0, 0], 0.1], fans: [[0.85, 0, 0.1], 0.15], rear: [[-0.9, 0, 0], 0.1], exhaust: [[-0.55, 0.05, 0.1], 0.15],
+  shroud: [[0.5, 0, 1.25], 0.05], 'power-supply': [[-0.1, 0, 2.1], 0.25], cables: [[0, 0, -0.32], 0], 'graphics-card': [[0.1, -0.15, 1.9], 0.15], cooler: [[-0.1, 0.35, 1.5], 0.25],
+  'memory-stick': [[0.35, 0.1, 1.15], 0.3], stick: [[0.1, 0.1, 0.85], 0.35], board: [[0, 0, 0.25], 0.4], cover: [[-0.45, 0.2, 0.9], 0.3], sinks: [[-0.05, 0.1, 0.62], 0.4],
+  chipset: [[0.1, 0, 0.75], 0.4], ssd: [[-0.1, -0.05, 0.85], 0.4], plate: [[0.05, 0, 0.6], 0.4], battery: [[0.1, -0.1, 0.8], 0.45], processor: [[0, 0, 0.55], 0.4],
 };
 /** How many seconds each scene plays for. The rest have nothing that plays. */
 const SPAN: Record<string, number> = { key: 2.8, system: 9.2, processor: 8.6, transistor: 12.2, heap: 11.8, lens: 6.2, cells: 5 };
 const CASE_TURN = -0.6;
+/** How a piece is held up at first, where its best side does not already face the visitor. */
+const turnBy = (x: number, y: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, 0));
+const HELD: Record<string, THREE.Quaternion> = { 'memory-stick': turnBy(0, 0), 'graphics-card': turnBy(-1.1, 0), cooler: turnBy(0.1, -0.7), fans: turnBy(0, -1.1) };
+
+/** The box around a mesh, or around all its copies, in the space that `undo` leads to. */
+function boxIn(m: THREE.Mesh, undo: THREE.Matrix4): THREE.Box3 {
+  const own = m as THREE.InstancedMesh;
+  if (own.isInstancedMesh) own.computeBoundingBox();
+  else m.geometry.computeBoundingBox();
+  return (own.isInstancedMesh ? own.boundingBox! : m.geometry.boundingBox!).clone().applyMatrix4(undo.clone().multiply(m.matrixWorld));
+}
+
 /** One step of a third of a second's fade, between 0 and 1. */
 const fade = (v: number, on: boolean, dt: number) => clamp(v + (on ? dt : -dt) * 3);
 
@@ -57,7 +81,11 @@ type Parts = Awaited<ReturnType<typeof buildParts>>;
 export class Director {
   readonly stage: Stage;
   journey: Journey = takeJourney('a');
+  /** The scene now showing, and the page that asked for it. Several pages can share a scene. */
   stop = 'desk';
+  place = 'desk';
+  /** The part in view, if the page is about one. */
+  private focus: Part | undefined;
   /** Seconds since arriving at this stop. Negative while still on the way. */
   time = 0;
   /** While a scene is being wound back: how many times faster than it played. */
@@ -99,6 +127,14 @@ export class Director {
   private lit: string | undefined;
   private spin = 0;
   private spark;
+  /** Everything that can be lifted away: where it rests, how far it has been taken out, and how the visitor has turned it. */
+  private pieces = new Map<string, { o: THREE.Object3D; rest: THREE.Vector3; turn: THREE.Quaternion; middle: THREE.Vector3; size: THREE.Vector3; out: number }>();
+  /** The piece the visitor has taken out. */
+  held: string | undefined;
+  readonly turned = { yaw: 0, pitch: 0 };
+  private spun = { yaw: 0, pitch: 0 };
+  /** A flight the visitor moves along by scrolling: how far along it should be, from 0 to 1. */
+  private steer: { to: number; back: () => void } | undefined;
 
   static async build(canvas: HTMLCanvasElement, quality: Quality): Promise<Director> {
     return new Director(canvas, quality, await buildParts());
@@ -127,6 +163,14 @@ export class Director {
     this.pc.inside.add(spark);
     this.spark = spark;
     const home = { at: new THREE.Vector3(), turn: new THREE.Quaternion(), scale: 1 };
+    for (const [name, o] of Object.entries({ ...this.pc.pieces, door: this.pc.door, processor: this.cpu.group })) {
+      const b = new THREE.Box3();
+      // Measured in the case's own space, where nothing is turned.
+      o.updateWorldMatrix(true, true);
+      const undo = this.pc.inside.matrixWorld.clone().invert();
+      o.traverse((m) => m instanceof THREE.Mesh && b.union(boxIn(m, undo)));
+      this.pieces.set(name, { o, rest: o.position.clone(), turn: o.quaternion.clone(), middle: b.getCenter(new THREE.Vector3()), size: b.getSize(new THREE.Vector3()), out: 0 });
+    }
     this.worlds = { desk: { scene, anchor: home, near: [1, 1] }, switch: this.transistor, cells: this.cells };
     this.stage = new Stage(canvas, this.worlds, quality);
     this.setLetter('a');
@@ -204,6 +248,10 @@ export class Director {
 
   private shot(stop = this.stop): Shot {
     const L = this.landscape;
+    if (this.focus && stop === this.stop) {
+      const own = this.view(this.focus);
+      if (own) return own;
+    }
     this.pc.group.updateWorldMatrix(true, true);
     const board = (x: number, y: number, z: number, w: number, h: number, yaw = 0, pitch = 0, aperture = 1): Shot =>
       ({ world: 'desk', at: this.onBoard(x, y, z), yaw: CASE_TURN + yaw, pitch, w, h, aperture });
@@ -231,6 +279,16 @@ export class Director {
       }
       case 'lens':
         return L ? board(1.2, 2.03, 1.35, 2.16, 1.64, 0.07, 0.04, 1.2) : board(1.2, 1.95, 1.35, 1.28, 1.1, 0.05, 0.02, 1.2);
+      case 'die': {
+        const at = this.cpu.face.localToWorld(v(0, 0, 0));
+        return { world: 'desk', at, yaw: CASE_TURN + 0.16, pitch: 0.58, w: 0.19, h: 0.14, aperture: 0.75 };
+      }
+      case 'stick':
+        return board(1.2, 1.43, 1.37, 1.95, 0.62, 0.25, 0.2, 0.8);
+      case 'opened':
+        return { world: 'desk', at: this.lens.open.group.getWorldPosition(v(0, 0, 0)), yaw: CASE_TURN + 0.2, pitch: 0.25, w: 0.24, h: 0.2, aperture: 0.6 };
+      case 'apart':
+        return board(1.85, 1.35, 1.6, L ? 8.4 : 6.6, L ? 6.3 : 7.6, 0.62, 0.2, 0.35);
       case 'cells':
         return { world: 'cells', at: v(0, 8.2, 0), yaw: 0.22, pitch: 0.24, w: 39, h: 25, aperture: 0.6 };
       case 'pixel': {
@@ -245,12 +303,80 @@ export class Director {
     }
   }
 
+  private parts: ReadonlyMap<string, Part> = new Map();
+  /** Make a page for each part possible: those without a scene of their own get one that opens what has to be open. */
+  learn(parts: ReadonlyMap<string, Part>): void {
+    if (this.parts === parts) return;
+    this.parts = parts;
+    for (const [id, p] of parts) if (!p.scene) STATES[`part-${id}`] = p.moves ?? (p.on === 'desk' ? {} : OPEN);
+  }
+  /** Where the space that a part is measured in stands. The two small worlds measure from their own middle. */
+  private space(on: Space): THREE.Object3D | undefined {
+    const known: Partial<Record<Space, THREE.Object3D>> = { desk: this.worlds.desk.scene, case: this.pc.inside, die: this.cpu.face, stick: this.lens.stick, chip: this.lens.open.group };
+    return known[on];
+  }
+  /** The camera's place for a part, or undefined if its scene has its own. */
+  private view(p: Part): Shot | undefined {
+    const space = this.space(p.on), piece = this.held && this.pieces.get(this.held);
+    if (!space || !p.look && !piece) return undefined;
+    const [yaw, pitch] = piece ? [0.1, 0.12] : p.look!, size = piece ? piece.size : new THREE.Vector3(...p.size);
+    space.updateWorldMatrix(true, false);
+    const at = space.localToWorld(piece ? this.hand(piece) : new THREE.Vector3(...p.at));
+    const across = Math.abs(Math.cos(yaw)) * size.x + Math.abs(Math.sin(yaw)) * size.z, up = Math.cos(pitch) * size.y + Math.abs(Math.sin(pitch)) * size.z;
+    // Room around it for its name and its neighbours. A piece that is turned needs its longest side to fit.
+    const most = piece ? Math.max(size.x, size.y, size.z) * 1.12 : 0, w = Math.max(across * 1.7, up * 1.1, most), h = Math.max(up * 1.7, across * 0.62, most * 0.8);
+    return { world: 'desk', at, yaw: (p.on === 'desk' ? 0 : CASE_TURN) + yaw, pitch, w, h, aperture: 0.8 };
+  }
+  /** Where a piece is held: in front of the open computer, with nothing before it. */
+  private hand({ middle, size }: { middle: THREE.Vector3; size: THREE.Vector3 }): THREE.Vector3 {
+    return new THREE.Vector3(middle.x, Math.max(middle.y, size.length() / 2 - 1.1), 2.3 + size.length() / 2);
+  }
+  /** Whether this part comes away by itself. */
+  loose(id: string): boolean {
+    return this.pieces.has(id);
+  }
+  /** Take a piece out, or put back the one that is out. */
+  hold(id: string | undefined, calm: boolean): void {
+    this.held = id;
+    this.connect();
+    Object.assign(this.turned, { yaw: 0, pitch: 0 });
+    this.stage.go(this.shot(), 1.4, calm);
+  }
+
+  /**
+   * Start a flight that the visitor moves along by scrolling. `back` is called if they return to where it started.
+   * Returns false where the way is not one straight flight.
+   */
+  dive(place: string, scene: string, focus: Part | undefined, back: () => void): boolean {
+    const was = { stop: this.stop, place: this.place, focus: this.focus, moves: { ...this.to }, left: { ...this.left }, time: this.time };
+    this.go(scene, { place, focus });
+    if (this.route.length || !this.stage.flying) return false;
+    this.steer = { to: 0.02, back: () => {
+      Object.assign(this, { stop: was.stop, place: was.place, focus: was.focus, moves: was.moves, to: was.moves, left: was.left, moved: 1, time: Math.max(0, was.time) });
+      this.stage.turnBack(this.shot());
+      back();
+    } };
+    return true;
+  }
+  /** Scroll further along the flight, or back. Returns how far along it now is, or undefined when no flight is being steered. */
+  push(by: number): number | undefined {
+    if (!this.steer) return undefined;
+    this.steer.to = clamp(this.steer.to + by, -0.02, 1);
+    return this.steer.to;
+  }
+
   /** Go to a stop. Returns the length of the flight in seconds. */
-  go(stop: string, o: { cut?: boolean; calm?: boolean } = {}): number {
+  go(stop: string, o: { cut?: boolean; calm?: boolean; place?: string; focus?: Part } = {}): number {
+    const same = stop === this.stop && !this.held && !o.cut && !o.focus?.look && !this.focus?.look && !this.stage.flying;
+    this.place = o.place ?? stop;
+    this.focus = o.focus;
+    this.held = this.steer = undefined;
+    // Another part of the scene that is already here.
+    if (same) return 0;
     // Between the memory chip and the screen the picture travels through the computer, and so does the camera.
     const screen = [[this.stop, stop], [stop, this.stop]].some(([a, b]) => a === 'pixel' && STATES[b].cooler);
     // A transistor can only be reached through an open processor, and a memory cell through its chip.
-    const inside = stop === 'transistor' && this.moves.lid < 1 ? 'processor' : stop === 'cells' && this.moves.lens < 1 ? 'lens' : undefined;
+    const inside = stop === 'transistor' && this.moves.lid < 1 ? 'processor' : stop === 'opened' && this.moves.lens < 1 ? 'stick' : stop === 'cells' && this.moves.lens < 1 ? 'lens' : undefined;
     this.route = [stop];
     if (!o.cut && !o.calm) {
       if (inside) this.route.unshift(inside);
@@ -288,6 +414,7 @@ export class Director {
     // With more flights to come, everything is in place when the next one starts, and the scene does not begin yet.
     this.flight = this.route.length ? length * 0.95 : Math.max(2.4, length * 0.95);
     this.time = this.route.length ? -length - 4 : -length * 0.72;
+    if (!this.route.length) this.connect();
     return length;
   }
 
@@ -344,14 +471,25 @@ export class Director {
     return SPAN[this.stop];
   }
 
-  frame(real: number): void {
+  frame(step: number): void {
+    let real = step;
+    if (this.steer) {
+      // Part of the way to where the scrolling has asked for, in either direction.
+      const { to, back } = this.steer, gap = (to - this.stage.along) * this.stage.duration;
+      real = Math.sign(gap) * Math.min(Math.abs(gap) * (1 - Math.exp(-step * 7)) + 0.0005, step * 3.5);
+      if (to < 0 && this.stage.along <= 0.001) {
+        this.steer = undefined;
+        back();
+        real = 0;
+      } else if (this.stage.along + real / this.stage.duration >= 1) this.steer = undefined;
+    }
     const dt = this.stage.flying || this.route.length || this.time < 0 ? real : real * this.pace;
-    this.clock.value += dt;
+    this.clock.value += Math.abs(dt);
     this.time += this.rewind ? -real * this.rewind : dt;
     if (this.rewind && this.time <= 0) this.time = this.rewind = 0;
     if (this.route.length && !this.stage.flying) this.fly(this.route.shift()!, 2);
     if (this.moved < 1) {
-      this.moved = Math.min(1, this.moved + real / this.flight);
+      this.moved = clamp(this.moved + real / this.flight);
       for (const k of Object.keys(REST)) {
         // Things leave in the first half of the flight and arrive in the second.
         const out = this.to[k] < this.from[k];
@@ -361,8 +499,8 @@ export class Director {
       }
     }
     this.apply(dt);
-    this.stage.still = this.moved >= 1 && !this.scrubbed && !this.rewind && !this.exhibits.get(this.stop)?.busy?.() && (this.pace === 0 || this.time > 15 || ['desk', 'computer', 'pixel', 'return'].includes(this.stop));
-    this.stage.frame(real, this.clock.value);
+    this.stage.still = this.moved >= 1 && !this.scrubbed && !this.rewind && !this.exhibits.get(this.stop)?.busy?.() && ![...this.pieces.values()].some((p) => p.out) && (this.pace === 0 || this.time > 15 || !SPAN[this.stop] && !this.exhibits.has(this.stop));
+    this.stage.frame(real, this.clock.value, step);
     this.scrubbed = false;
   }
 
@@ -389,6 +527,10 @@ export class Director {
       monitor.show(this.typed, cursor, night);
     }
 
+    for (const { o, rest, turn } of this.pieces.values()) {
+      o.position.copy(rest);
+      o.quaternion.copy(turn);
+    }
     pc.door.rotation.y = -1.95 * m.door;
     // Once it is open and the camera is among the parts, the glass would only be in the way.
     if (this.stage) pc.clearPane(this.stage.camera.position, 1 - ramp(m.door, 0.6, 1) * (1 - ramp(near, 0.003, 0.0055)));
@@ -411,6 +553,10 @@ export class Director {
     // The stick on show is the one from the slot.
     pc.sticks.forEach((s, i) => (s.group.position.z = STICK.z + (i === j.home.stick ? STICK.out * ramp(m.lens, 0, 0.5) : 0)));
     pc.sticks[j.home.stick].group.visible = m.lens < 0.5;
+    // The cover over the sockets at the back lifts away when they are what the visitor came for.
+    pc.pieces.cover.position.z += 1.4 * ramp(m.ports, 0, 1);
+    pc.pieces.cover.position.y += 0.5 * ramp(m.ports, 0, 1);
+    this.spread(m.apart, dt);
     const usb = stop === 'computer' && t > 0.5, irq = stop === 'system' && t > 1 && t < 9;
     this.pulse(this.toScreen, this.sending && t < 0, dt);
     this.pulse(pc.paths.usb, usb, dt);
@@ -428,6 +574,36 @@ export class Director {
     for (const e of this.exhibits.values()) e.pose(m[e.id], this.at(e.id), this.landscape, dt);
   }
 
+  /** Take every piece away from its place by as much as the computer is taken apart, and bring the one the visitor holds in front of the case. */
+  private spread(apart: number, dt: number): void {
+    for (const k of ['yaw', 'pitch'] as const) this.spun[k] += (this.turned[k] - this.spun[k]) * (1 - Math.exp(-Math.abs(dt) * 12));
+    const spin = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.spun.pitch, this.spun.yaw, 0, 'YXZ'));
+    for (const [name, p] of this.pieces) {
+      const { o, middle, rest, turn } = p, [away, from] = APART[name];
+      if (apart) o.position.addScaledVector(new THREE.Vector3(...away), ramp(apart, from, from + 0.55));
+      p.out += Math.sign((name === this.held ? 1 : 0) - p.out) * Math.min(Math.abs(dt) / 1.3, Math.abs((name === this.held ? 1 : 0) - p.out));
+      if (!p.out) continue;
+      // Its middle travels, and it turns about its middle.
+      const own = middle.clone().sub(rest).applyQuaternion(turn.clone().invert()), k = ramp(p.out, 0, 1);
+      const at = own.clone().applyQuaternion(o.quaternion).add(o.position).lerp(this.hand(p), k);
+      o.quaternion.slerp(spin.clone().multiply(HELD[name] ?? turn), k);
+      o.position.copy(at).sub(own.applyQuaternion(o.quaternion));
+    }
+  }
+  /** Lines of light from the part in view to the parts it talks to. */
+  private connect(): void {
+    const links = this.exhibit<Links>('links'), p = this.focus, { inside } = this.pc;
+    if (!links) return;
+    // Parts of a small world, or of a chip that lies face down, count as being where the processor or the memory is.
+    const spot = (o: Part): THREE.Vector3 | undefined => {
+      if (o.on === 'die' && !this.to.turn) return new THREE.Vector3(...CPU);
+      const space = this.space(o.on);
+      if (!space || (o.on === 'chip' || o.on === 'stick') && !this.to.lens) return undefined;
+      return inside.worldToLocal(space.localToWorld(new THREE.Vector3(...o.at).add(new THREE.Vector3(0, 0, o.size[2] / 2))));
+    };
+    const from = p && !this.held && p.scene !== 'processor' && spot(p);
+    links.join(from ? (p.talks ?? []).flatMap((id) => spot(this.parts.get(id)!) ?? []).map((to) => [from, to]) : [], this.shot().w);
+  }
   private pulse(path: THREE.Mesh, on: boolean, dt: number): void {
     const m = path.material as THREE.MeshBasicMaterial;
     m.color.copy(dataColor.value).multiplyScalar(glow.value * (0.45 + 0.4 * Math.sin(this.clock.value * 5)));
@@ -445,6 +621,68 @@ export class Director {
     return this.stop === 'pixel' ? [corners(new THREE.Box3().setFromObject(this.room.monitor.ring, true))] : [];
   }
 
+  /** Where the box of a part is now, as corners in the world it is in. A piece that has been moved takes its box along. */
+  outline(id: string): THREE.Vector3[] {
+    const p = this.parts.get(id)!, middle = new THREE.Vector3(...p.at), half = new THREE.Vector3(...p.size).multiplyScalar(0.5), space = this.space(p.on), piece = this.pieces.get(id);
+    const all = corners(new THREE.Box3(middle.clone().sub(half), middle.clone().add(half)));
+    if (piece) {
+      const { o, rest, turn } = piece, undo = turn.clone().invert();
+      for (const v of all) v.sub(rest).applyQuaternion(undo).applyQuaternion(o.quaternion).add(o.position);
+    }
+    return space ? all.map((v) => space.localToWorld(v)) : all;
+  }
+  /** Whether a part can be seen now: whether what it sits on is on show, and nothing that covers it is in the way. */
+  private shown(id: string, p: Part): boolean {
+    const { to: m, stop } = this;
+    switch (p.on) {
+      case 'desk': return !m.door && this.stage.scaleOf > 1e-3;
+      case 'case': return !m.door ? id === 'case' && this.stage.scaleOf > 1e-3 : !m.lens && !m.turn && (p.moves?.cooler ?? 1) >= m.cooler && (!p.moves?.ports || !!m.ports);
+      case 'die': return !!m.turn && stop !== 'transistor';
+      case 'stick': case 'chip': return !!m.quiet && stop !== 'cells';
+      case 'switch': return stop === 'transistor';
+      default: return stop === p.on || stop === p.scene;
+    }
+  }
+  /** The parts that can be named now, with how much of the window each one covers, in square pixels. */
+  inView(): Map<string, number> {
+    const sizes = new Map<string, number>();
+    for (const [id, p] of this.parts) {
+      if (this.stop === 'apart' ? !this.pieces.has(id) : !this.shown(id, p)) continue;
+      const at = this.outline(id).map((v) => this.stage.project(v));
+      if (at.some((v) => !v)) continue;
+      const x = at.map((v) => v!.x), y = at.map((v) => v!.y);
+      sizes.set(id, (Math.max(...x) - Math.min(...x)) * (Math.max(...y) - Math.min(...y)));
+    }
+    return sizes;
+  }
+  /** The part under a point of the window. Of several inside each other the smallest wins, unless something else is in front. */
+  partAt(x: number, y: number): string | undefined {
+    const ray = this.stage.ray(x, y), hits: { id: string; near: number; area: number }[] = [];
+    for (const [id, area] of this.inView()) {
+      const p = this.parts.get(id)!, piece = this.pieces.get(id), space = this.space(p.on), local = ray.clone();
+      if (space) local.applyMatrix4(space.matrixWorld.clone().invert());
+      if (piece) local.applyMatrix4(new THREE.Matrix4().compose(piece.o.position, piece.o.quaternion, piece.o.scale).multiply(new THREE.Matrix4().compose(piece.rest, piece.turn, piece.o.scale).invert()).invert());
+      const half = new THREE.Vector3(...p.size).multiplyScalar(0.5), at = new THREE.Vector3(...p.at), hit = local.intersectBox(new THREE.Box3(at.clone().sub(half), at.clone().add(half)), new THREE.Vector3());
+      if (hit) hits.push({ id, near: hit.distanceTo(local.origin), area });
+    }
+    const holds = (big: string, small: string): boolean => {
+      const up = this.parts.get(small)?.inside;
+      return !!up && (up === big || holds(big, up));
+    };
+    return hits.sort((a, b) => a.area - b.area).find((h) => hits.every((o) => o === h || o.near >= h.near - 0.02 || holds(o.id, h.id)))?.id;
+  }
+  /** Where in the window the middle of a part is, if nothing stands before it. */
+  spot(id: string): { x: number; y: number } | undefined {
+    const at = this.stage.project(this.nameOf(id, '').at);
+    if (!at) return undefined;
+    for (let k = this.partAt(at.x, at.y); k; k = this.parts.get(k)?.inside) if (k === id) return at;
+    return undefined;
+  }
+  /** A name for a part, pointing at the top of its box. */
+  nameOf(id: string, text: string): Label {
+    const box = this.outline(id), { pin } = this.parts.get(id)!, at = pin ? new THREE.Vector3(...pin) : box.reduce((sum, v) => sum.add(v), new THREE.Vector3()).divideScalar(8);
+    return { id, text, at, part: [box] };
+  }
   /** Names to show at this stop, with where each one points. */
   labels(): Label[] {
     const at = this.onBoard.bind(this);
@@ -458,7 +696,7 @@ export class Director {
         return PARTS.map((p) => ({ id: p.id, text: p.name, at: spots[p.id], part: this.pc.outlines[p.id].map((b) => corners(b, this.pc.inside)) }));
       }
       case 'processor':
-        return this.time > 0.6 && this.stage.scaleOf > 1.5e-5 ? BLOCKS.map((b) => ({ id: b.name, text: b.name, at: this.cpu.blockAt(b.name), part: [this.cpu.outline(b.name)] })) : [];
+        return this.time > 0.6 && this.stage.scaleOf > 1.5e-5 ? BLOCKS.slice(0, 5).map((b) => ({ id: b.name, text: b.name, at: this.cpu.blockAt(b.name), part: [this.cpu.outline(b.name)] })) : [];
       case 'transistor': {
         const p = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
         const f = this.now.fold, where = this.transistor.outlines();

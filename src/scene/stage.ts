@@ -447,15 +447,29 @@ export class Stage {
   get flying(): boolean {
     return this.length > 0;
   }
+  /** How long the flight takes, and how far along it is, from 0 to 1. */
+  get duration(): number {
+    return this.length;
+  }
+  get along(): number {
+    return this.length && this.clock / this.length;
+  }
+  /** Give up on a flight that has been wound back to its start, and stay with the shot it started from. */
+  turnBack(s: Shot): void {
+    this.shot = s;
+    this.pose = this.to = this.solve(s);
+    this.length = 0;
+  }
 
-  private advance(dt: number): void {
-    for (const k of ['yaw', 'pitch', 'zoom'] as const) this.eased[k] += (this.look[k] - this.eased[k]) * (1 - Math.exp(-dt * 9));
+  /** `dt` moves the flight, and may run backwards. `real` is the time since the last frame. */
+  private advance(dt: number, real: number): void {
+    for (const k of ['yaw', 'pitch', 'zoom'] as const) this.eased[k] += (this.look[k] - this.eased[k]) * (1 - Math.exp(-real * 9));
     if (this.carry.left > 0) {
-      this.carry.left = Math.max(0, this.carry.left - dt / EASE);
+      this.carry.left = Math.max(0, this.carry.left - real / EASE);
       this.aim();
     }
-    if (this.dissolve > 0) this.dissolve = Math.max(0, this.dissolve - dt / 0.7);
-    const glide = 1 - Math.exp(-dt * 5), middle = this.middle();
+    if (this.dissolve > 0) this.dissolve = Math.max(0, this.dissolve - real / 0.7);
+    const glide = 1 - Math.exp(-real * 5), middle = this.middle();
     if (!this.centre.equals(middle)) {
       this.centre.lerp(middle, this.centre.distanceTo(middle) < 1e-4 ? 1 : glide);
       this.aim();
@@ -463,7 +477,7 @@ export class Stage {
     if (!this.to) return;
     if (!this.length) this.pose = { ...this.to, dist: this.pose.dist * (this.to.dist / this.pose.dist) ** glide };
     if (!this.length || !this.from) return;
-    this.clock = Math.min(this.length, this.clock + dt);
+    this.clock = clamp(this.clock + dt, 0, this.length);
     const x = this.clock / this.length;
     // Slow at both ends with a long middle, like a camera on a heavy arm.
     const e = x * x * x * (x * (x * 6 - 15) + 10);
@@ -565,8 +579,8 @@ export class Stage {
     return { cam: this.camera, focus, mix: blend, effects, second };
   }
 
-  frame(dt: number, time: number): void {
-    this.advance(dt);
+  frame(dt: number, time: number, real = dt): void {
+    this.advance(dt, real);
     this.around.refresh();
     this.renderer.info.reset();
     this.moving = !this.still || this.flying || this.lightAt !== theme.t;
@@ -594,5 +608,11 @@ export class Stage {
   project(p: THREE.Vector3): { x: number; y: number } | null {
     const v = p.clone().project(this.camera);
     return v.z > 1 ? null : { x: ((v.x + 1) / 2) * this.w, y: ((1 - v.y) / 2) * this.h };
+  }
+  /** The line of sight through a point of the window, in the current world. */
+  ray(x: number, y: number): THREE.Ray {
+    const caster = new THREE.Raycaster();
+    caster.setFromCamera(new THREE.Vector2((x / this.w) * 2 - 1, 1 - (y / this.h) * 2), this.camera);
+    return caster.ray;
   }
 }

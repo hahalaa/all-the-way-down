@@ -11,11 +11,12 @@ const CORE = { x: -0.0245, y: 0.0375, w: 0.0296, h: 0.0405 };
 
 /** One core's main areas, as fractions of the core. Real cores mix these together more than any map can show. */
 export const BLOCKS = [
-  { name: 'Fetch', x: 0.02, y: 0.68, w: 0.4, h: 0.3, tall: 0.5 },
+  { name: 'Fetch', x: 0.02, y: 0.68, w: 0.4, h: 0.17, tall: 0.5 },
   { name: 'Decode', x: 0.45, y: 0.68, w: 0.53, h: 0.3, tall: 0.75 },
   { name: 'Registers', x: 0.02, y: 0.37, w: 0.4, h: 0.28, tall: 1.05 },
   { name: 'Arithmetic unit', x: 0.45, y: 0.37, w: 0.53, h: 0.28, tall: 1.35 },
   { name: 'Cache', x: 0.02, y: 0.02, w: 0.96, h: 0.32, tall: 0.4 },
+  { name: 'Branch predictor', x: 0.02, y: 0.86, w: 0.4, h: 0.12, tall: 0.62 },
 ];
 
 /** Finer and finer wiring, so the surface always has another level of detail waiting as the camera falls towards it. */
