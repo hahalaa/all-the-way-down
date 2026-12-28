@@ -52,20 +52,24 @@ test('scrolling goes into the part under the pointer, back out, and can change i
         await page.waitForTimeout(150);
       }
     }).toPass();
-    // Names and dots are in the same order.
-    const at = (await page.locator('#labels .tag:not(.gone)').allTextContents()).indexOf('Keyboard');
-    return page.locator('#labels circle:not(.gone)').nth(at).evaluate((c) => [Number(c.getAttribute('cx')), Number(c.getAttribute('cy'))] as [number, number]);
+    // Names and dots are in the same order. Both are read in one go, because a name can fade between two readings.
+    return page.evaluate(() => {
+      const at = [...document.querySelectorAll('#labels .tag:not(.gone)')].findIndex((t) => t.textContent === 'Keyboard');
+      const dot = document.querySelectorAll('#labels circle:not(.gone)')[at];
+      return [Number(dot.getAttribute('cx')), Number(dot.getAttribute('cy'))] as [number, number];
+    });
   };
-  const roll = async (by: number, until: string) => {
+  const roll = async (by: number, until: string, pause = 20) => {
     for (let i = 0; i < 80 && (await title(page).textContent()) !== until; i++) {
       await page.mouse.wheel(0, by);
-      await page.waitForTimeout(20);
+      await page.waitForTimeout(pause);
     }
     await expect(title(page)).toHaveText(until);
   };
   const [x, y] = await dot();
   await page.mouse.move(x, y);
-  await roll(-50, 'Keyboard');
+  // Slowly: the picture moves under the pointer meanwhile, and it still goes where the pointer was.
+  await roll(-30, 'Keyboard', 550);
   // Hardly under way, then back: the desk is still there.
   await roll(50, 'The desk');
   await expect(tag(page, 'Mouse')).toBeVisible();

@@ -100,21 +100,20 @@ function explorer(shell: Shell, id: string | undefined) {
   };
 }
 
-/** Scrolling leans in or out a little first, then sets off: `by` is above 0 for outwards. */
-const lean = { by: 0, last: 0, way: 1, timer: 0 };
+/** Scrolling leans in or out a little first, then sets off: `by` is above 0 for outwards. `aim` is what the pointer was on, because the picture moves under it. */
+const lean = { by: 0, from: '', aim: undefined as string | undefined, way: 1, timer: 0 };
 function zoom(shell: Shell, d: Director, id: string | undefined, by: number, x: number, y: number): void {
-  const now = performance.now(), pause = now - lean.last;
-  lean.last = now;
   if (d.push(by * lean.way * 0.8) !== undefined) {
     lean.by = 0;
     return settle(d, by * lean.way > 0);
   }
   if (d.stage.flying || d.held) return;
-  lean.by = pause > 500 || lean.by * by < 0 ? by : lean.by + by;
-  const { look } = d.stage;
+  lean.by = lean.by * by < 0 ? by : lean.by + by;
+  const { look } = d.stage, from = [id, x, y, look.yaw, look.pitch].join();
+  if (from !== lean.from) Object.assign(lean, { from, aim: ahead(d, id, x, y) });
   look.zoom = Math.max(-0.35, Math.min(0.35, look.zoom + by * 0.6));
   if (Math.abs(lean.by) < 0.3) return;
-  const to = lean.by < 0 ? ahead(d, id, x, y) : id && PARTS.get(id)!.inside;
+  const to = lean.by < 0 ? lean.aim : id && PARTS.get(id)!.inside;
   lean.way = Math.sign(lean.by);
   lean.by = 0;
   if (!to) return;

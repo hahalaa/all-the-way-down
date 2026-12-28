@@ -40,3 +40,4 @@
 - When a flight passes several small worlds, blend them from the outside in. Listing them in the order of the flight swapped the whole picture on the first frame when it started in the inner one.
 - Do not swap a part for a more detailed copy of itself. The visitor sees the swap, even mid-flight. Keep the part, and take its layers off.
 - When the graphics chip is full, macOS holds single frames back for 100 or 200 ms, so a scene that takes 14 ms can still show long freezes. Shadows were the cheapest thing to save: drawing them every other frame, and once for a scene in which nothing moves, cannot be seen.
+- Leaning in moves the picture under a resting pointer. Decide what scrolling leads to when it begins, or a slow scroll ends up in the part next door. A test that failed only on a busy machine showed this, and it was no fault of the test.
