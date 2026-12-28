@@ -104,16 +104,16 @@ await Promise.all(Object.entries(LOOKS).filter(([name]) => !only || only === nam
   await page.waitForTimeout(5000);
   await page.evaluate(() => window.begin('k'));
   await page.evaluate(apply);
-  for (const theme of ['night', 'afternoon']) for (const [stop, index, time] of [['open-computer', 2, 3], ['software-lens', 7, 9], ['transistor', 5, 13]]) {
-    await page.evaluate(([theme, index, time]) => {
+  for (const theme of ['night', 'afternoon']) for (const [name, stop, time] of [['open-computer', 'computer', 3], ['software-lens', 'lens', 9], ['transistor', 'transistor', 13]]) {
+    await page.evaluate(([theme, stop, time]) => {
       const { director, travel, here, showTheme, look } = window;
       here.theme = theme;
       showTheme();
       look.setThemeMix(theme === 'night' ? 0 : 1);
-      travel(index, true);
+      travel(stop, { cut: true });
       for (let i = 0; i < 40; i++) director.frame(0.05);
       director.time = time;
-    }, [theme, index, time]);
+    }, [theme, stop, time]);
     await page.waitForTimeout(900);
     await page.screenshot({ path: `docs/looks/${name}-${stop}-${theme}.jpg`, type: 'jpeg', quality: 86 });
   }

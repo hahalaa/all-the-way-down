@@ -12,8 +12,8 @@ import { System, type Program } from '../model/system';
 import { CODE, REGIONS, type Journey } from '../model/app';
 
 type Pen = CanvasRenderingContext2D;
-const TEXT = '#0f0', ACCENT = '#f00', QUIET = '#00f';
-const write = (c: Pen, t: string, x: number, y: number, size: number, ink = TEXT, font = SANS, align: CanvasTextAlign = 'left') => {
+export const TEXT = '#0f0', ACCENT = '#f00', QUIET = '#00f';
+export const write = (c: Pen, t: string, x: number, y: number, size: number, ink = TEXT, font = SANS, align: CanvasTextAlign = 'left') => {
   c.fillStyle = ink;
   c.textAlign = align;
   c.font = `${font === MONO ? 700 : 500} ${size}px ${font}`;
@@ -137,7 +137,8 @@ export function buildSystem(parent: THREE.Object3D) {
 // ---------------------------------------------------------------- The heap
 
 const HEADER = 16, SKIP = 4;
-const T = 0.0575;
+/** The width of one tile that holds one byte, with the space around it. */
+export const T = 0.0575;
 
 export function buildHeap(parent: THREE.Object3D) {
   const g = put(parent, new THREE.Group());

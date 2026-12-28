@@ -21,7 +21,7 @@ await Promise.all(['night', 'afternoon'].map(async (theme) => {
     await page.evaluate(([stop, time]) => {
       const { director, travel } = window;
       if (stop === 'key') window.begin('a');
-      travel(['desk', 'key', 'computer', 'system', 'processor', 'transistor', 'heap', 'lens', 'cells', 'pixel', 'return'].indexOf(stop), true);
+      travel(stop, { cut: true });
       for (let i = 0; i < 40; i++) director.frame(0.05);
       director.time = time;
     }, [stop, time]);

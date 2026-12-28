@@ -4,7 +4,7 @@
 
 ## Where things stand
 
-The thin first journey is built: eleven stops, from pressing a key to the lit pixel, at night and in the afternoon. The look is waiting for Harry's approval. Until he approves it, only work that would survive a change of look should continue: the working models, research and checks.
+The first journey is built: eleven stops, from pressing a key to the lit pixel, at night and in the afternoon. Harry approved its look and checked it in Safari and on his phone by 29 December 2026. The rest of the first release (VISION.md, section 10) is being added one finished piece at a time. The stack and heap playground is the first of them.
 
 ## The look
 
@@ -21,6 +21,10 @@ Two other looks were built over the same scenes and rejected. The pictures are i
 
 These respond to the chosen letter and are covered by tests: the notes app's RISC-V instructions, registers and memory, the heap, the page table, the mapping from physical address to memory chip, the scheduler, the switch model and the adder made of NAND gates. The scenes read their numbers from the models.
 
+The model processor runs all of RV64I and passes its official tests, all but `fence_i`, which belongs to a separate extension.
+
+The playground is a RISC-V program that keeps asking what to do next, so each call, return, new object and free is done by real instructions in its own memory. Its stack is one page and its heap 320 bytes. A test takes 10,000 random steps and checks every one against a second, independent account of the same memory.
+
 The heap's allocator and the operating system's services run in TypeScript, outside the model processor. Everything else is illustration.
 
 ## Choices
@@ -28,7 +32,11 @@ The heap's allocator and the operating system's services run in TypeScript, outs
 - Only the letters a to z start the journey.
 - The note is exactly 16 characters, so its 16-byte block is full and one more letter forces a bigger one.
 - The memory is two 16 GB sticks of eight chips each. Chips, sticks and banks are chosen by a simple mapping; real controllers scramble it further.
-- All words live in `src/content/stops.ts` and are used by the page, screen readers and the version without 3D.
+- The words of the story live in `src/content/stops.ts` and those of each page beyond it in a file of its own. The page, screen readers and the version without 3D all use the same ones.
+- Every page has three depths: simple, curious (the default) and expert. Expert adds exact terms, what the picture leaves out, and the sources. The choice is remembered.
+- Scenes with a beginning and an end can be paused, slowed, wound back and moved through. The camera always flies at its own speed.
+- A link holds the place, the letter, the light and what the page itself needs, such as the steps taken in the playground. "Copy a link to this view" adds the moment and the way the picture is turned.
+- Everything beyond the story is fetched and built after the first picture is live, a little at a time between frames, so it costs the first visit nothing.
 - Every claim has an entry in `src/content/claims.ts`. A test fails if a claim is missing or unused.
 - The first thing on screen is a picture of the desk, with real buttons over it. Pressing a letter moves the picture towards that key while the 3D scene gets ready behind it. The live scene follows the picture while it fades out, then carries on at the speed the picture was moving. `scripts/desk.mjs` takes these pictures; run it again whenever the desk changes, or the change to live 3D will show.
 - A link to a later stop also opens on the desk, with that stop's words beside it, and flies there once the scene is live. The flight goes through the parts on the way: the processor for a transistor, the memory chip for its cells. Going back from the pixel to the cells passes the open computer and the memory chip.
@@ -67,7 +75,7 @@ The phone is the same laptop with a 390 x 844 window at 3x. That checks the layo
 
 ## Next
 
-1. Harry's answer on the look.
-2. Run the official RISC-V tests against the model processor, and complete RV64I.
-3. The parts of VISION.md the thin journey leaves out: free exploration and search, the exploded view, three depths of text, sound, more keys, pause and rewind, atoms inside the silicon, the graphics card, the drive, the caches and the stack.
-4. Measure speed on a real mid-range phone.
+1. Free exploration: every part in its place, search, zooming from the desk to an electron, and the whole computer taken apart.
+2. The rest of the story: code turning into instructions, atoms inside the silicon, gates, the graphics card, and keys other than letters.
+3. Three "What happens when" scenes, sound, and the seasons.
+4. Fresh reviews of the facts, the pictures and the words, and a speed check on a real mid-range phone.

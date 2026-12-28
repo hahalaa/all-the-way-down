@@ -17,7 +17,7 @@
 - three.js compiles its shadow shader on the first shadow draw, with the page waiting. Compile a `MeshDepthMaterial` with the same side and textures first, and the shadow draw finds it ready.
 - A compiled shader still costs 40 to 50 ms the first time it draws. Draw each one once into a tiny hidden target before the visitor sees the scene.
 - The browser compiles shaders of its own to repaint the page, and they wait behind the site's. With 60 queued, pressing a button froze the page for a second; with six, for up to a quarter of a second. Keep four compiling at a time.
-- macOS keeps compiled shaders between runs, even for a new browser profile, so a second measurement of a "first load" is several times too fast. Add a unique comment to every shader when measuring.
+- macOS keeps compiled shaders between runs, even for a new browser profile, so a second measurement of a "first load" is several times too fast. Make every shader unique when measuring. A comment is not enough, because the browser drops comments on the way to the Mac's compiler: add an instruction that never runs.
 - A graphics chip slows down when it has little to do, so the time for one frame swings by a third between runs. A start-up speed check can only catch devices that are clearly too slow. Start at a sharpness known to suit a typical laptop.
 - Prefix long browser runs with `caffeinate -dimsu`. When the Mac sleeps, the page's clock stops too, and the run looks like a page that never finishes loading.
 - Shadows are only redrawn when something moves. A cut or a dissolve moves nothing, so with reduced motion a stop kept the shadows of the one before it. Mark them stale on every cut.
@@ -29,3 +29,8 @@
 - Anything that depends on the current stop flips in one frame when the visitor leaves it. Fade it by time instead. To find such jumps, compare small tiles of the picture and include the frame of the press itself: an average over the whole picture misses a thin line that vanishes.
 - On a low battery macOS slows the graphics chip so far that the site lowers its sharpness within seconds. Measure on mains power.
 - A see-through object still hides whatever see-through things are drawn after it, because it writes its depth. Draw those things once before it as well while it fades.
+- Fading a page of print between two themes passes through grey on grey, halfway. Print sweeps across the window instead, so only a narrow band is ever in between.
+- BigInt is slow one byte at a time. Reading eight bytes through a `DataView` made the 10,000-step memory test ten times faster.
+- A scene that arrives while the picture is live has to be compiled and drawn once out of sight first, one mesh at a time between frames. `Stage.adopt` does this.
+- RISC-V's official tests need a loader and a way to report pass or fail for each new platform. `scripts/riscv-tests.mjs` builds them with Zig, which includes the assembler, so nothing has to be installed.
+- `vite preview` refuses to start twice in one project. Serve a second build with `python3 -m http.server`.

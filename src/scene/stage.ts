@@ -1,6 +1,6 @@
 /** Renders the worlds: one camera path runs from the desk to a transistor, and each world draws its own part of it. */
 import * as THREE from 'three';
-import { mix, onTheme, theme } from './look';
+import { mix, onTheme, sweep, theme } from './look';
 import { breathe, clamp, groupBy, ramp } from './kit';
 import { Post } from './post';
 import { FOV, HALF_VIEW, type Free } from '../content/desk';
@@ -31,8 +31,8 @@ type Pose = { at: THREE.Vector3; turn: THREE.Quaternion; dist: number; aperture:
 /** `pixels` is the most device pixels to draw for each CSS pixel; `fine` adds contact shadows and focus. */
 export type Quality = { pixels: number; fine: boolean };
 
-/** Where things wait while the stage gets ready: seen by no camera, or only by the lights. */
-const HIDDEN = 1, SHADOW = 2;
+/** Where things wait while the stage gets ready: seen by no camera, only by the lights, or only by the camera that draws newcomers once. */
+const HIDDEN = 1, SHADOW = 2, FIRST = 3;
 /** Seconds the camera takes to leave the still behind. */
 const EASE = 2.4;
 // Shadows end where their map ends. Fade them out there, or a hard edge sweeps across the walls as the camera flies.
@@ -173,6 +173,7 @@ export class Stage {
       this.renderer.setSize(w, h, false);
       const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
       this.post.resize(size.x, size.y);
+      sweep.uWide.value = size.x;
     }
     if (cut) this.centre = this.middle();
     this.aim();
@@ -244,16 +245,19 @@ export class Stage {
     };
   }
 
+  /** Keep this picture and dissolve from it into whatever is drawn next. */
+  hold(): void {
+    this.draw(this.pose, this.post.b);
+    this.dissolve = 1;
+  }
+
   /** Fly to a shot. `seconds` of 0 cuts there at once; `calm` dissolves instead of moving. Returns the flight time. */
   go(s: Shot, seconds: number, calm = false): number {
     this.shot = s;
     this.look.yaw = this.look.pitch = this.look.zoom = 0;
     const to = this.solve(s);
     this.dissolve = 0;
-    if (seconds && calm) {
-      this.draw(this.pose, this.post.b);
-      this.dissolve = 1;
-    }
+    if (seconds && calm) this.hold();
     if (!seconds || calm) {
       // Nothing flies, so the kept shadows have to be drawn again.
       this.lightAt = -1;
@@ -392,6 +396,51 @@ export class Stage {
       // A frame has 16.7 ms. Leave some of it for everything else the device is doing.
       if (best < 14) break;
       this.soften();
+    }
+  }
+
+  /**
+   * Get something new ready while the live picture carries on: compile what it needs, then draw each piece once into a single pixel.
+   * It works between frames and waits out every flight, so that no frame is late because of it.
+   */
+  async adopt(scene: THREE.Scene, root: THREE.Object3D): Promise<void> {
+    const { renderer, post, camera } = this, list: THREE.Object3D[] = [], eye = camera.clone();
+    eye.layers.set(FIRST);
+    scene.traverse((o) => {
+      if (o instanceof THREE.Light) o.layers.enable(FIRST);
+    });
+    root.traverse((o) => {
+      if (o instanceof THREE.Mesh || o instanceof THREE.Points) list.push(o);
+    });
+    const pause = async () => {
+      do await this.settle();
+      while (this.flying);
+    };
+    for (const o of list) {
+      await pause();
+      renderer.setRenderTarget(post.a);
+      renderer.compile(o, camera, scene);
+      const { currentProgram: program } = renderer.properties.get((o as THREE.Mesh).material) as { currentProgram: Program };
+      while (!program.isReady()) await breathe();
+      await pause();
+      // Everything above it has to be visible for a moment, or it would not be drawn.
+      const undo: (() => void)[] = [];
+      for (let p: THREE.Object3D | null = o; p; p = p.parent) {
+        const { visible } = p, at = p;
+        undo.push(() => (at.visible = visible));
+        p.visible = true;
+      }
+      const { frustumCulled } = o;
+      o.frustumCulled = false;
+      o.layers.enable(FIRST);
+      post.a.scissor.set(0, 0, 1, 1);
+      post.a.scissorTest = true;
+      renderer.setRenderTarget(post.a);
+      renderer.render(scene, eye);
+      post.a.scissorTest = false;
+      o.layers.disable(FIRST);
+      o.frustumCulled = frustumCulled;
+      for (const f of undo) f();
     }
   }
 

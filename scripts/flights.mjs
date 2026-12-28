@@ -1,7 +1,7 @@
 /**
  * Flies every flight frame by frame. Lists each frame in which some part of the picture changes far more than in the frames around it:
  * something popped in or out there.
- * Run `npm run dev -- --port 5199` first, then `node scripts/flights.mjs`. It takes about six minutes.
+ * Run `npm run dev -- --port 5199` first, then `node scripts/flights.mjs`. It flies four sets of flights side by side in about two minutes.
  * A line with a few tiles is usually a part flying close past the camera. Look at anything larger, or with others near 0.
  */
 import { chromium } from '@playwright/test';
@@ -9,17 +9,17 @@ import { chromium } from '@playwright/test';
 const STOPS = ['desk', 'key', 'computer', 'system', 'processor', 'transistor', 'heap', 'lens', 'cells', 'pixel', 'return'];
 const next = STOPS.slice(1).map((s, i) => [STOPS[i], s]);
 // Back goes the other way, and a link or a press of the title can cross several stops at once.
-const far = ['processor desk', 'transistor computer', 'computer processor', 'computer cells', 'desk heap', 'heap desk', 'desk pixel', 'return desk'].map((s) => s.split(' '));
+const far = ['processor desk', 'transistor computer', 'computer processor', 'computer cells', 'desk heap', 'heap desk', 'desk pixel', 'return desk', 'desk playground', 'playground heap', 'cells playground', 'playground desk'].map((s) => s.split(' '));
 const flights = [...next, ...next.map(([a, b]) => [b, a]), ...far];
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
 let found = 0;
-for (const [width, height] of [[1440, 900], [390, 844]]) for (const theme of ['night', 'afternoon']) {
+await Promise.all([[1440, 900, 'night'], [1440, 900, 'afternoon'], [390, 844, 'night'], [390, 844, 'afternoon']].map(async ([width, height, theme]) => {
   const page = await browser.newPage({ viewport: { width, height } });
   await page.routeWebSocket(/./, () => {});
   await page.goto(`http://localhost:5199/#desk/k/${theme}`);
-  await page.waitForSelector('html[data-ready]');
-  await page.waitForTimeout(4000);
+  await page.waitForSelector('html[data-complete]', { state: 'attached' });
+  await page.waitForTimeout(1000);
   // Take over the page's own loop.
   await page.evaluate(() => (window.requestAnimationFrame = () => 0));
   for (const [from, to] of flights) {
@@ -28,7 +28,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) for (const theme of ['n
       small.width = 144;
       small.height = view.height > view.width ? 270 : 90;
       const c = small.getContext('2d', { willReadFrequently: true });
-      travel(from, true);
+      travel(from, { cut: true });
       // Let the scene play to its end before leaving it.
       director.clock.value += 13;
       director.time += 13;
@@ -66,11 +66,11 @@ for (const [width, height] of [[1440, 900], [390, 844]]) for (const theme of ['n
         });
         return count ? [`frame ${i - 3}: ${count} tiles, up to ${most.toFixed(0)}, others up to ${others.toFixed(0)}`] : [];
       });
-    }, [STOPS.indexOf(from), STOPS.indexOf(to)]);
+    }, [from, to]);
     found += pops.length;
     if (pops.length) console.log(width, theme, `${from} to ${to}:`, pops.join('; '));
   }
   await page.close();
-}
+}));
 await browser.close();
 console.log(`${found} pops in ${flights.length * 4} flights`);

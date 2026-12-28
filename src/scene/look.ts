@@ -33,11 +33,16 @@ export const uniformPair = (night: string, day: string): { value: THREE.Color } 
   pairColor(u.value, night, day);
   return u;
 });
-const numberPair = (night: number, day: number): { value: number } => once(`${night}/${day}`, () => {
-  const u = { value: 0 };
-  onTheme((t) => (u.value = mix(night, day, t)));
-  return u;
-});
+/**
+ * Print changes from light on dark to dark on light. Fading both at once would pass through grey on grey, so the light sweeps across
+ * the window instead, and only a narrow band is ever in between. `uWide` is the width of the picture in device pixels.
+ */
+export const sweep = { uSweep: { value: 0 }, uWide: { value: 1 } };
+onTheme((t) => (sweep.uSweep.value = t));
+export const SWEEP = `uniform float uSweep, uWide;
+float swept(){ return smoothstep(0., 1., (uSweep * 1.12 - gl_FragCoord.x / uWide) / .12); }`;
+/** A colour at night and in the afternoon, for a shader to choose between. */
+export const ends = (pair: [string, string]): { value: THREE.Color[] } => ({ value: pair.map((c) => new THREE.Color(c)) });
 
 function make(night: Side, day: Side, extra: Extra = {}): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial(extra);
@@ -64,6 +69,9 @@ onTheme((t) => (glow.value = mix(3.2, 1.35, t)));
 
 // Almost no mirror: otherwise the panes show the hidden lamps that stand in for the light strip.
 const glass: Extra = { transparent: true, depthWrite: false, side: THREE.DoubleSide, specularIntensity: 0.03 };
+
+/** What the diagrams' tiles are made of, at night and in the afternoon. */
+export const TILE: [string, string] = ['#18212d', '#ecd9b2'];
 
 export const mats = {
   // Room
@@ -103,7 +111,7 @@ export const mats = {
   substrate: make({ c: '#0f2a26', r: 0.45 }, { c: '#5f7f52', r: 0.5 }),
   silicon: make({ c: '#3b4250', r: 0.12, m: 0.85 }, { c: '#7d7672', r: 0.14, m: 0.85 }),
   // Small worlds
-  tile: make({ c: '#18212d', r: 0.3 }, { c: '#ecd9b2', r: 0.55 }, { clearcoat: 0.5, clearcoatRoughness: 0.25 }),
+  tile: make({ c: TILE[0], r: 0.3 }, { c: TILE[1], r: 0.55 }, { clearcoat: 0.5, clearcoatRoughness: 0.25 }),
 };
 
 /** A material that shines with the letter's or the data's colour. */
@@ -129,13 +137,14 @@ export function printed(
     m.bumpScale = bump;
   }
   const u = {
-    uBase: uniformPair(...ink.base), uR: uniformPair(...ink.r), uG: uniformPair(...ink.g), uB: uniformPair(...ink.b),
-    uLit: numberPair(...lit),
+    uBases: ends(ink.base), uRs: ends(ink.r), uGs: ends(ink.g), uBs: ends(ink.b), uLits: { value: lit }, ...sweep,
   };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.fragmentShader = s.fragmentShader
-      .replace('void main() {', 'uniform vec3 uBase,uR,uG,uB; uniform float uLit; vec4 ink;\nvoid main() {')
+      .replace('void main() {', `uniform vec3 uBases[2], uRs[2], uGs[2], uBs[2]; uniform float uLits[2]; vec4 ink; ${SWEEP}\nvoid main() {
+        float day = swept(), uLit = mix(uLits[0], uLits[1], day);
+        vec3 uBase = mix(uBases[0], uBases[1], day), uR = mix(uRs[0], uRs[1], day), uG = mix(uGs[0], uGs[1], day), uB = mix(uBs[0], uBs[1], day);`)
       .replace('#include <map_fragment>', `// Where ink glows, faint ink is made fainter still, so a band behind a word stays darker than the word.
         ink = pow(texture2D(map, vMapUv), vec4(1. + uLit * 2.2));
         diffuseColor.rgb *= mix(mix(mix(uBase, uB, ink.b), uR, ink.r), uG, ink.g);`)

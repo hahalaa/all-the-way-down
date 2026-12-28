@@ -31,11 +31,16 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 :focus-visible { outline: 3px solid var(--letter); outline-offset: 2px; }
 :is(h1, h2):focus { outline: none; }
 
-header { position: fixed; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 22px 40px; pointer-events: none; }
+header { position: fixed; z-index: 2; inset: 0 0 auto; display: flex; gap: 10px; align-items: flex-start; padding: 22px 40px; pointer-events: none; }
 header > * { pointer-events: auto; background: var(--plate); padding: 7px 14px; margin: 0; }
-#name { font: 500 19px/1.3 var(--serif); }
+#name { font: 500 19px/1.3 var(--serif); margin-right: auto; }
 [data-stop="desk"] #name { visibility: hidden; }
 #theme { min-height: 40px; }
+#menu { padding: 0; }
+#menu summary { padding: 0 14px; color: var(--ink); }
+#menu[open] summary { color: var(--letter); }
+#choices { position: absolute; right: 40px; margin-top: 8px; background: var(--plate); padding: 10px 20px 12px; display: grid; justify-items: start; width: max-content; max-width: calc(100vw - 24px); }
+#choices hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
 #theme:hover, .go:hover, .plain:hover { color: var(--letter); }
 
 /* The caption is the printed label beside a museum exhibit: solid paper, square corners, nothing floating. */
@@ -50,13 +55,35 @@ header > * { pointer-events: auto; background: var(--plate); padding: 7px 14px; 
 .go { font: 700 19px/1.2 var(--sans); min-height: 44px; border-bottom: 3px solid var(--press); }
 .plain { min-height: 44px; }
 .nav .count { margin-left: auto; white-space: nowrap; color: var(--quiet); }
-details { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
 summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; color: var(--quiet); list-style: none; }
 summary::-webkit-details-marker { display: none; }
-summary::after { content: "+"; margin-left: auto; font-size: 22px; }
-[open] > summary::after { content: "\2212"; }
-#caption details p { font: 400 16px/1.45 var(--serif); }
 .link { text-decoration: underline; text-underline-offset: 3px; min-height: 40px; }
+
+#caption .fine { font: 400 16px/1.45 var(--serif); border-top: 1px solid var(--line); padding-top: 10px; }
+button:disabled { opacity: .45; cursor: default; }
+/* How much to explain. The chosen one is underlined, so it does not depend on colour. */
+.depths { display: flex; gap: 20px; margin-top: 10px; border-top: 1px solid var(--line); color: var(--quiet); }
+.depths button { border-bottom: 3px solid transparent; }
+.depths [aria-pressed="true"], #slower[aria-pressed="true"] { color: var(--ink); border-bottom: 3px solid var(--press); }
+.time { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+#play { width: 46px; text-align: left; }
+#slower { border-bottom: 3px solid transparent; color: var(--quiet); }
+.time input { flex: 1; min-width: 60px; height: 32px; accent-color: var(--press); }
+
+/* The playground: buttons, what just happened, and the program so far. */
+.moves { display: grid; gap: 5px; margin: 0 0 12px; }
+.moves div { display: grid; grid-template-columns: 90px repeat(3, 1fr); gap: 5px; align-items: center; }
+.moves div > :nth-child(2):nth-last-child(2) { grid-column: span 2; }
+.moves span { font: 500 15px var(--mono); overflow: hidden; text-overflow: ellipsis; }
+.moves button { min-height: 38px; background: var(--key); font: 500 16px/1 var(--sans); text-decoration: none; }
+.moves button:enabled:hover { background: var(--press); color: var(--on-press); }
+#caption .said { min-height: 4.4em; }
+.code { font: 500 14.5px/1.5 var(--mono); margin: 10px 0; padding: 8px 12px; height: 122px; overflow: auto; background: var(--key); }
+.code :is(span, mark) { display: block; }
+.code mark { background: none; color: var(--letter); font-weight: 700; }
+.row { display: flex; gap: 20px; }
+.shows { display: grid; grid-template-columns: auto auto; justify-content: start; justify-items: start; column-gap: 24px; border-top: 1px solid var(--line); padding-top: 8px; }
+.shows span { grid-column: 1 / -1; color: var(--quiet); }
 
 .keys { display: grid; gap: 5px; margin-top: 6px; }
 .keys div { display: flex; gap: 5px; justify-content: center; }
@@ -83,11 +110,13 @@ summary::after { content: "+"; margin-left: auto; font-size: 22px; }
 
 #gauge { position: fixed; right: 40px; bottom: 40px; width: 212px; text-align: right; background: var(--plate); padding: 10px 14px 12px; }
 #gauge p { margin: 0; font: 500 15px/1.32 var(--sans); }
-#slow { color: var(--quiet); }
-#slow:empty { display: none; }
-#slow.ahead { visibility: hidden; }
-#depth { position: fixed; right: 40px; top: 92px; bottom: 190px; width: 14px; background: repeating-linear-gradient(var(--mark) 0 2px, transparent 2px 100%) 0 0 / 100% calc((100% - 2px) / 8); border-right: 2px solid var(--mark); }
-#depth i { position: absolute; right: -2px; width: 26px; height: 5px; background: var(--press); transform: translateY(-50%); }
+/* The line about slow motion opens on arrival and closes on leaving. */
+#pace { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .35s; }
+#pace:has(.ahead) { grid-template-rows: 0fr; }
+#slow { color: var(--quiet); overflow: hidden; min-height: 0; }
+/* Light marks with a dark edge, like the lines of the names, so that they show on any picture. */
+#depth { position: fixed; right: 40px; top: 92px; bottom: 190px; width: 14px; background: repeating-linear-gradient(var(--edge) 0 1px, var(--mark) 1px 3px, var(--edge) 3px 4px, transparent 4px 100%) 0 0 / 100% calc((100% - 4px) / 8); border-right: 2px solid var(--mark); box-shadow: 1px 0 var(--edge); }
+#depth i { position: absolute; right: -4px; width: 30px; height: 7px; background: var(--press); border: 1px solid var(--edge); box-shadow: 0 0 0 1.5px var(--wire); transform: translateY(-50%); }
 
 dialog { width: min(720px, 92vw); max-height: 86vh; background: var(--plate); color: var(--ink); border: 0; padding: 0 66px 30px 34px; }
 /* Kept in the margin, so no words pass under it. */
@@ -101,6 +130,9 @@ dialog ul { padding-left: 18px; margin: 6px 0; }
 dialog li { margin: 0 0 9px; }
 a { color: var(--letter); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The picture shows this. Screen readers and devices without 3D get it in words. */
+html:not(.flat) .memory { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Without 3D: the same words, one after another, with a still of each stop. */
 .flat, .flat body { overflow: auto; height: auto; }
@@ -116,6 +148,13 @@ a { color: var(--letter); }
   header > * { padding: 5px 11px; }
   #name { font-size: 17px; }
   #theme { min-height: 44px; }
+  #theme span { display: none; }
+  #theme::first-letter { text-transform: uppercase; }
+  #menu summary { min-height: 44px; }
+  #choices { right: 12px; }
+  #choices button { min-height: 46px; }
+  #caption .said { min-height: 0; }
+  .code { height: 100px; }
   #caption { left: 0; right: 0; bottom: 0; width: auto; max-height: 47%; padding: 18px 20px calc(env(safe-area-inset-bottom) + 12px); }
   #caption h1, #caption h2 { font-size: 27px; margin-bottom: 8px; }
   [data-stop="desk"] #caption h1 { font-size: 36px; }
@@ -153,4 +192,4 @@ a { color: var(--letter); }
   #gauge p { font-size: 14px; }
   #labels .tag { font-size: 14.5px; padding: 3px 7px; }
 }
-@media (prefers-reduced-motion: reduce) { #view { transition: none; } #still, #still * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { #view, #pace { transition: none; } #still, #still * { animation: none !important; } }

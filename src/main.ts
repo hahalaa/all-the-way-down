@@ -5,36 +5,49 @@ import '@fontsource/alegreya-sans/latin-700.css';
 import '@fontsource/sometype-mono/latin-500.css';
 import '@fontsource/sometype-mono/latin-700.css';
 import './style.css';
-import { CLAIMS } from './content/claims';
-import { shapeOf, STILL, unitIn, type Free } from './content/desk';
-import { nearestThing, readable } from './content/scale';
-import { PARTS, STOPS, type Stop, type StopId } from './content/stops';
+import type { Free } from './content/desk';
+import { PARTS, STOPS, type Stop } from './content/stops';
 import { takeJourney } from './model/app';
 import { conduction, SUPPLY } from './model/logic';
-import { arrange, boxOf, cost, joint, type Box, type Field, type Named, type Point } from './labels';
-import type { Vector3 } from 'three';
+import { placeNames } from './names';
+import type { Room } from './rooms';
 import type { Director } from './scene/journey';
+import { showSources } from './sources';
+import { showRuler, Still } from './still';
+import { $, button, calm, caption, DEPTHS, el, reading, saved, say } from './ui';
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const root = document.documentElement;
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const view = $<HTMLCanvasElement>('view'), caption = $('caption'), tags = $('labels');
+const root = document.documentElement, view = $<HTMLCanvasElement>('view');
 
 // ---------------------------------------------------------------- Where we are, and the link that says so
 
 type Theme = 'night' | 'afternoon';
-const here = { stop: 0, letter: 'a', theme: root.dataset.theme as Theme };
+/** `own` is what the page itself keeps in the link, such as the steps taken in the playground. */
+const here = { place: 'desk', letter: 'a', theme: root.dataset.theme as Theme, own: '' };
+const stopAt = (place = here.place) => STOPS.findIndex((s) => s.id === place);
+/** The pages beyond the story. They arrive just after the first picture. */
+const fetching = import('./rooms').catch(() => undefined);
+let rooms: Awaited<typeof fetching>;
+let room: Room | undefined;
+
+/** A moment and a view to restore, from a copied link. */
+let wanted: { time?: number; look?: number[] } = {};
 /** A damaged link falls back to the start, one piece at a time. */
 function readLink(): void {
-  const [stop, letter] = location.hash.slice(1).split('/');
-  here.stop = Math.max(0, STOPS.findIndex((s) => s.id === stop));
+  const [place, letter, , ...more] = location.hash.slice(1).split('/');
+  here.place = stopAt(place) >= 0 || rooms?.has(place) ? place : 'desk';
   if (/^[a-z]$/.test(letter ?? '')) here.letter = letter;
+  const time = more.find((m) => /^t\d+(\.\d+)?$/.test(m)), look = more.find((m) => /^v(-?\d+(\.\d+)?,){2}-?\d+(\.\d+)?$/.test(m));
+  wanted = { time: time ? Number(time.slice(1)) : undefined, look: look?.slice(1).split(',').map(Number) };
+  here.own = more.find((m) => m !== time && m !== look) ?? '';
 }
-/** `step` adds a page to the browser's history, so its Back button goes to the last stop. */
-const writeLink = (step = false) => {
-  const link = here.stop ? `#${STOPS[here.stop].id}/${here.letter}/${here.theme}` : location.pathname + location.search;
-  history[step ? 'pushState' : 'replaceState']('ours', '', link);
-};
+const link = (...more: string[]) => ['', here.letter, here.theme, here.own, ...more].filter((x, i) => !i || x).join('/').replace(/^/, `#${here.place}`);
+/** `step` adds a page to the browser's history, so its Back button goes to the last place. */
+const writeLink = (step = false) => history[step ? 'pushState' : 'replaceState']('ours', '', here.place === 'desk' ? location.pathname + location.search : link());
+/** A link to exactly this: the place, the moment and the way the picture is turned. */
+function exactLink(): string {
+  const { look } = director?.stage ?? {}, turned = look && (look.yaw || look.pitch || look.zoom);
+  return new URL(link(...(director?.span ? [`t${Math.max(0, Math.min(director.span, director.time)).toFixed(1)}`] : []), ...(turned ? [`v${[look.yaw, look.pitch, look.zoom].map((x) => x.toFixed(2))}`] : [])), location.href).href;
+}
 
 let director: Director | undefined;
 let journey = takeJourney(here.letter);
@@ -43,16 +56,22 @@ let drawFlat: (() => void) | undefined;
 
 // ---------------------------------------------------------------- The caption
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
-  const e = document.createElement(tag);
-  Object.assign(e, props);
-  e.append(...kids);
-  return e;
-};
-
-function finePrint(s: Stop): HTMLElement {
-  const more = el('button', { type: 'button', className: 'link', textContent: s.claims.length ? 'Sources for this stop' : 'All sources', onclick: () => showSources(s) });
-  return el('details', {}, el('summary', {}, 'The fine print'), el('p', {}, s.fine(journey)), more);
+/** Simple, curious or expert. The choice holds for the whole site and is remembered. */
+function depthRow(): HTMLElement {
+  const row = el('div', { className: 'depths' }, ...DEPTHS.map((d) => {
+    const b = button(d[0].toUpperCase() + d.slice(1), () => {
+      reading.depth = d;
+      saved.set('depth', d);
+      if (drawFlat) return drawFlat();
+      showCaption();
+      caption.querySelector<HTMLElement>('.depths [aria-pressed="true"]')?.focus();
+    }, 'plain');
+    b.setAttribute('aria-pressed', String(d === reading.depth));
+    return b;
+  }));
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', 'How much to explain');
+  return row;
 }
 
 function letterKeys(): HTMLElement {
@@ -85,59 +104,80 @@ function gateControls(): HTMLElement {
 }
 
 const PICK = 'Choose a name in the picture to see what that part is for.';
+/** Scenes with a beginning and an end, which can be stopped, slowed and wound back. */
+const PLAYS = ['key', 'system', 'processor', 'transistor', 'heap', 'lens', 'cells'];
 
-function showCaption(): void {
-  const s = STOPS[here.stop], last = here.stop === STOPS.length - 1;
-  document.body.dataset.stop = s.id;
-  document.title = here.stop ? `${s.title} | All the Way Down` : 'All the Way Down';
-  const body: Node[] = [el(here.stop ? 'h2' : 'h1', { textContent: s.title, tabIndex: -1 }), ...s.text(journey).map((t) => el('p', { textContent: t }))];
-  body.push(el('p', { className: 'sr', textContent: `In the picture: ${s.picture(journey)}` }));
+/** The words of one stop, at the chosen depth. */
+const words = (s: Stop) => (reading.depth === 'simple' ? say(...s.simple(journey)) : say(...s.text(journey)));
+const fine = (s: Stop) => (reading.depth === 'expert' ? [el('p', { className: 'fine', textContent: s.fine(journey) }), button(s.claims.length ? 'Sources for this stop' : 'All sources', () => showSources(s))] : []);
+
+function storyBody(s: Stop, at: number): Node[] {
+  const last = at === STOPS.length - 1, body: Node[] = [...words(s), el('p', { className: 'sr', textContent: `In the picture: ${s.picture(journey)}` })];
   if (s.id === 'desk') body.push(letterKeys());
   if (s.id === 'computer') body.push(el('p', { className: 'hint', id: 'part', ariaLive: 'polite', textContent: PICK }));
-  if (s.id === 'transistor') body.splice(2, 0, gateControls());
-  if (here.stop) {
+  if (s.id === 'transistor') body.splice(1, 0, gateControls());
+  body.push(...fine(s));
+  if (at) {
     const nav = el('nav', { className: 'nav' });
     nav.setAttribute('aria-label', 'Journey');
-    nav.append(el('button', { type: 'button', className: 'go', textContent: last ? 'Press another letter' : `Next: ${STOPS[here.stop + 1].title.replace(/^(The|A|One|Eight|Back|Inside) /, (m) => m.toLowerCase())}`, onclick: () => (last ? travel(0) : travel(here.stop + 1)) }));
-    nav.append(el('button', { type: 'button', className: 'plain', textContent: 'Back', onclick: () => travel(here.stop - 1) }));
-    nav.append(el('span', { className: 'count', textContent: `${here.stop} of ${STOPS.length - 1}` }));
+    nav.append(
+      button(last ? 'Press another letter' : `Next: ${STOPS[at + 1].title.replace(/^(The|A|One|Eight|Back|Inside) /, (m) => m.toLowerCase())}`, () => travel(last ? 'desk' : STOPS[at + 1].id), 'go'),
+      button('Back', () => travel(STOPS[at - 1].id), 'plain'), el('span', { className: 'count', textContent: `${at} of ${STOPS.length - 1}` }),
+    );
     body.push(nav);
   }
-  if (['key', 'system', 'processor', 'transistor', 'heap', 'lens', 'cells'].includes(s.id))
-    body.push(el('button', { type: 'button', className: 'plain link', textContent: 'Watch this again', onclick: () => director?.replay() }));
-  body.push(finePrint(s));
-  caption.replaceChildren(...body);
+  if (last || !at) body.push(button('Play with the stack and the heap', () => travel('playground')));
+  return body;
+}
+
+function showCaption(): void {
+  const at = stopAt(), s = STOPS[at], title = s?.title ?? room!.title, slow = s ? s.slow : room!.slow;
+  document.body.dataset.stop = here.place;
+  document.title = at ? `${title} | All the Way Down` : 'All the Way Down';
+  caption.replaceChildren(el(at ? 'h2' : 'h1', { textContent: title, tabIndex: -1 }), ...(s ? storyBody(s, at) : room!.draw()), ...((s ? PLAYS.includes(s.id) : room!.plays) ? [timeRow()] : []), depthRow());
   readGate();
   caption.scrollTop = 0;
-  $('slow').textContent = s.slow ? `Slow motion: ${s.slow} times slower than real life` : '';
-  // Shown on arrival. Until then it takes up its room, so the plate does not grow.
+  $('slow').textContent = slow ? `Slow motion: ${slow} times slower than real life` : '';
   $('slow').classList.add('ahead');
 }
 
-function showSources(s?: Stop): void {
-  const d = $<HTMLDialogElement>('sources');
-  const wanted = s?.claims.length ? new Set(s.claims) : undefined;
-  const list = STOPS.filter((x) => x.claims.length && (!wanted || x === s)).map((x) => [
-    el('h3', { textContent: x.title }),
-    el('ul', {}, ...x.claims.map((id) => {
-      const c = CLAIMS[id];
-      return el('li', {}, `${c.says} `, ...c.sources.flatMap((r, i) => [i ? ', ' : '', el('a', { href: r.url, rel: 'noreferrer', target: '_blank', textContent: r.name })]), ` (checked ${c.checked})`);
-    })),
-  ]).flat();
-  const title = el('h2', { id: 'sources-title', textContent: wanted ? `Sources: ${s!.title}` : 'Sources' });
-  const all = el('button', { type: 'button', className: 'plain link', textContent: 'Every source on the site', onclick: () => showSources() });
-  const about = el('p', { textContent: 'Working models: the notes app, its instructions, registers and memory, the heap, the page table, the choice of memory chip, the scheduler, and the adder built from transistors. Everything else is illustration.' });
-  d.replaceChildren(el('button', { type: 'button', className: 'shut', ariaLabel: 'Close sources', textContent: '\u00d7', onclick: () => d.close() }), title, ...(wanted ? [] : [about]), ...list, el('div', { className: 'nav' }, el('button', { type: 'button', className: 'go', textContent: 'Close', onclick: () => d.close() }), ...(wanted ? [all] : [])));
-  // The area around the popup belongs to the popup too, so tell them apart by position.
-  d.onclick = (e) => {
-    const r = d.getBoundingClientRect();
-    if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
+// ---------------------------------------------------------------- Time
+
+function timeRow(): HTMLElement {
+  const slider = el('input', { type: 'range', id: 'time', min: '0', max: '1', step: '0.001', value: '0', ariaLabel: 'Moment in this scene' });
+  slider.oninput = () => {
+    if (!director?.span) return;
+    director.pace = 0;
+    director.scrub(Number(slider.value) * director.span);
   };
-  if (!d.open) d.showModal();
-  d.scrollTop = 0;
+  const slower = button('Slower', () => {
+    if (director) director.pace = director.pace === 0.25 ? 1 : 0.25;
+  }, 'plain');
+  slower.id = 'slower';
+  return el('div', { className: 'time' }, Object.assign(button('Pause', playOrPause, 'plain'), { id: 'play' }), slider, slower);
+}
+function playOrPause(): void {
+  if (!director?.span) return;
+  if (director.pace && director.time < director.span) director.pace = 0;
+  else {
+    if (director.time >= director.span) director.replay(calm.matches);
+    director.pace ||= 1;
+  }
+}
+function showTime(d: Director): void {
+  const play = document.getElementById('play');
+  if (!play || !d.span) return;
+  const slider = $<HTMLInputElement>('time'), text = d.time >= d.span ? 'Again' : d.pace ? 'Pause' : 'Play';
+  if (play.textContent !== text) play.textContent = text;
+  const at = String(Math.round(Math.max(0, Math.min(1, d.time / d.span)) * 1000) / 1000);
+  if (slider.value !== at) {
+    slider.value = at;
+    slider.ariaValueText = `${Math.max(0, Math.min(d.span, d.time)).toFixed(1)} of ${d.span.toFixed(1)} seconds`;
+  }
+  $('slower').setAttribute('aria-pressed', String(d.pace === 0.25));
 }
 
-// ---------------------------------------------------------------- Moving through the journey
+// ---------------------------------------------------------------- Moving around
 
 function begin(letter: string): void {
   here.letter = letter;
@@ -145,17 +185,25 @@ function begin(letter: string): void {
   director?.setLetter(letter);
   // Before the words change size, so the picture starts from where it is.
   still?.approach(letter);
-  travel(1);
+  travel(STOPS[1].id);
 }
 
-function travel(to: number, cut = false, step = true): void {
-  const was = here.stop;
-  here.stop = Math.min(STOPS.length - 1, Math.max(0, to));
+/** Go to a stop of the story or to another page. */
+function travel(to: string, { cut = false, step = true, own = '' } = {}): void {
+  if (stopAt(to) < 0 && !rooms) return void fetching.then((r) => (rooms = r) && travel(to, { cut, step, own }));
+  const was = here.place;
+  here.place = to;
+  here.own = own;
   part = undefined;
-  writeLink(step && here.stop !== was);
+  room?.close?.();
+  room = stopAt() < 0 ? rooms!.open(to, { own, save: (text) => {
+    here.own = text;
+    writeLink();
+  }, redraw: showCaption, travel, director: () => (director?.stop === to && !still ? director : undefined) }) : undefined;
+  writeLink(step && to !== was);
   if (drawFlat) {
     drawFlat();
-    const section = caption.children[here.stop];
+    const section = caption.children[Math.max(0, stopAt())];
     section.scrollIntoView();
     section.querySelector<HTMLElement>('h1, h2')!.focus({ preventScroll: true });
     return;
@@ -165,36 +213,82 @@ function travel(to: number, cut = false, step = true): void {
   caption.querySelector<HTMLElement>('h1, h2')?.focus({ preventScroll: true });
   fit();
   // While the still fades, the camera belongs to it. The flight starts when it has gone.
-  if (!still) director?.go(STOPS[here.stop].id as StopId, { cut, calm: calm.matches });
+  if (!still) fly(cut);
 }
+
+/** Send the camera to where the words already are. Some places are still being built when the first picture appears. */
+function fly(cut = false): void {
+  const d = director!, to = here.place;
+  // Another choice may have been made while this one was being built.
+  if (!d.has(to)) return void waiting.push(() => here.place === to && d.stop !== to && fly(cut));
+  d.pace = 1;
+  d.go(to, { cut, calm: calm.matches });
+  room?.live?.(d);
+  const { time, look } = wanted;
+  wanted = {};
+  if (look) [d.stage.look.yaw, d.stage.look.pitch, d.stage.look.zoom] = [limit(look[0], 0.55), limit(look[1], 0.3), limit(look[2], 0.7)];
+  if (time !== undefined && d.span) landing = { time, place: to };
+}
+let waiting: (() => void)[] = [];
+/** A moment to stop at once the camera has arrived. */
+let landing: { time: number; place: string } | undefined;
 
 function showTheme(): void {
   root.dataset.theme = here.theme;
-  $('theme').textContent = here.theme === 'night' ? 'Switch to afternoon' : 'Switch to night';
+  $('theme').ariaLabel = here.theme === 'night' ? 'Switch to afternoon' : 'Switch to night';
+  $('theme').replaceChildren(el('span', { textContent: 'Switch to ' }), here.theme === 'night' ? 'afternoon' : 'night');
   document.querySelector('meta[name=theme-color]')!.setAttribute('content', here.theme === 'night' ? '#0b1220' : '#c79a62');
 }
 $('theme').onclick = () => {
   here.theme = here.theme === 'night' ? 'afternoon' : 'night';
-  try {
-    localStorage.setItem('all-the-way-down:theme', here.theme);
-  } catch { /* Private windows may refuse; the link still remembers. */ }
+  saved.set('theme', here.theme);
   showTheme();
   still?.place();
-  if (here.stop) writeLink();
+  if (here.place !== 'desk') writeLink();
 };
 
+// ---------------------------------------------------------------- The menu
+
+const menu = $<HTMLDetailsElement>('menu');
+function fillMenu(): void {
+  const go = (text: string, to: string) => button(text, () => {
+    menu.open = false;
+    travel(to);
+  }, 'plain');
+  const copy = button('Copy a link to this view', () => {
+    const text = exactLink();
+    navigator.clipboard?.writeText(text).then(() => (copy.textContent = 'Copied'), () => prompt('Copy this link:', text));
+  }, 'plain');
+  $('choices').replaceChildren(
+    go('Follow a key press', 'desk'), go('Play with the stack and the heap', 'playground'), el('hr'),
+    copy, button('Sources, and what is a model', () => {
+      menu.open = false;
+      showSources();
+    }, 'plain'),
+  );
+}
+menu.addEventListener('toggle', () => menu.open && fillMenu());
+addEventListener('pointerdown', (e) => !menu.contains(e.target as Node) && (menu.open = false));
+
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('sources').open) return;
-  const id = STOPS[here.stop].id, typing = id === 'desk' || id === 'return';
+  if (e.key === 'Escape' && menu.open) {
+    menu.open = false;
+    menu.querySelector('summary')!.focus();
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('sources').open || menu.open) return;
+  const at = stopAt(), typing = at === 0 || at === STOPS.length - 1;
+  if (e.target instanceof HTMLInputElement) return;
   if (typing && /^[a-z]$/i.test(e.key)) begin(e.key.toLowerCase());
-  else if (e.target instanceof HTMLInputElement) return;
-  else if (e.key === 'ArrowRight' && here.stop > 0) travel(here.stop + 1);
-  else if (e.key === 'ArrowLeft') travel(here.stop - 1);
+  else if (e.key === ' ' && !(e.target as HTMLElement).closest('button, summary, a')) {
+    e.preventDefault();
+    playOrPause();
+  } else if (e.key === 'ArrowRight' && at > 0 && at < STOPS.length - 1) travel(STOPS[at + 1].id);
+  else if (e.key === 'ArrowLeft' && at > 0) travel(STOPS[at - 1].id);
 });
 addEventListener('hashchange', () => {
-  const was = here.letter, stop = here.stop;
+  const was = { ...here };
   readLink();
-  if (here.letter !== was) {
+  if (here.letter !== was.letter) {
     journey = takeJourney(here.letter);
     director?.setLetter(here.letter);
   }
@@ -202,7 +296,7 @@ addEventListener('hashchange', () => {
   // Going back through the journey keeps the light as it is now; a link that was typed or pasted sets it.
   if (theme && history.state !== 'ours') here.theme = theme;
   showTheme();
-  if (here.stop !== stop || here.letter !== was) travel(here.stop, false, false);
+  if (here.place !== was.place || here.letter !== was.letter || here.own !== was.own || wanted.time !== undefined) travel(here.place, { step: false, own: here.own });
 });
 
 // ---------------------------------------------------------------- Fitting the picture around the words
@@ -212,7 +306,8 @@ const SHORT = 560;
 function clearing(): Free {
   const w = innerWidth, h = innerHeight, c = caption.getBoundingClientRect();
   if (c.width > w * 0.9) {
-    const top = $('gauge').getBoundingClientRect().bottom + 8;
+    // The line about slow motion opens on arrival. Leave room for it from the start, so the picture stays where it is.
+    const slow = $('slow'), top = $('gauge').getBoundingClientRect().bottom + slow.scrollHeight - slow.offsetHeight + 8;
     // What a part is for may take a second line. That line covers the foot of the case, so the names stay where they are.
     const more = part ? $('part').offsetHeight - 23 : 0;
     return { x: 0.02, y: top / h, w: 0.96, h: Math.max(0.2, (c.top + more - top - 8) / h) };
@@ -251,7 +346,7 @@ view.addEventListener('pointermove', (e) => {
   } else {
     look.yaw = limit(look.yaw - (e.clientX - p.x) * 0.004, 0.55);
     look.pitch = limit(look.pitch + (e.clientY - p.y) * 0.003, 0.3);
-    look.pitch = Math.max(look.pitch, here.stop === 0 || here.stop === STOPS.length - 1 ? -0.08 : -0.3);
+    look.pitch = Math.max(look.pitch, here.place === 'desk' || here.place === 'return' ? -0.08 : -0.3);
   }
   held.set(e.pointerId, { x: e.clientX, y: e.clientY });
 });
@@ -259,93 +354,11 @@ view.addEventListener('wheel', (e) => {
   if (director) director.stage.look.zoom = limit(director.stage.look.zoom + e.deltaY * 0.0012, 0.7);
 }, { passive: true });
 
-// ---------------------------------------------------------------- Names pinned to parts
-
 let part: string | undefined;
-const shown = new Map<string, Tag>();
-const NS = 'http://www.w3.org/2000/svg';
-const lines = document.createElementNS(NS, 'svg');
-tags.append(lines);
-
 function choosePart(id: string): void {
   part = part === id ? undefined : id;
-  const p = $('part');
-  if (p) p.textContent = PARTS.find((x) => x.id === part)?.says ?? PICK;
+  $('part').textContent = PARTS.find((x) => x.id === part)?.says ?? PICK;
   fit();
-}
-
-/** `at` is the middle of the name, measured from its dot; `goal` is where it is heading. */
-type Tag = { tag: HTMLElement; marks: SVGElement[]; at: Point; goal: Point };
-function tagFor(l: { id: string; text: string }): Tag {
-  const button = STOPS[here.stop].id === 'computer';
-  const tag = button ? el('button', { type: 'button', className: 'tag', textContent: l.text, onclick: () => choosePart(l.id) }) : el('span', { className: 'tag', textContent: l.text });
-  // A light line inside a dark one, so that it shows on any background.
-  const marks = ['line', 'line', 'circle'].map((kind) => document.createElementNS(NS, kind));
-  marks[0].classList.add('edge');
-  marks[2].setAttribute('r', '4');
-  lines.append(...marks);
-  tags.append(tag);
-  return { tag, marks, at: { x: 0, y: 0 }, goal: { x: NaN, y: 0 } };
-}
-
-/** The names now showing, with how bad their places were when chosen. */
-let chosen = { key: '', cost: 0 };
-function placeLabels(): void {
-  const { stage } = director!, list = stage.flying ? [] : director!.labels();
-  const live = new Set(list.map((l) => l.id));
-  for (const [id, s] of shown) if (!live.has(id)) {
-    for (const e of [s.tag, ...s.marks]) {
-      e.classList.add('gone');
-      setTimeout(() => e.remove(), 200);
-    }
-    shown.delete(id);
-  }
-  if (!list.length) return void (chosen.key = '');
-  const around = (corners: Vector3[]): Box => {
-    const at = corners.map((c) => stage.project(c) ?? { x: -1, y: -1 }), x = at.map((p) => p.x), y = at.map((p) => p.y);
-    return { x: Math.min(...x), y: Math.min(...y), w: Math.max(...x) - Math.min(...x), h: Math.max(...y) - Math.min(...y) };
-  };
-  const c = caption.getBoundingClientRect(), below = c.width > innerWidth * 0.9, west = below ? 6 : c.right + 8;
-  const field: Field = {
-    inside: { x: west, y: 6, w: innerWidth - west - 6, h: (below ? c.top : innerHeight) - 12 },
-    taken: [...['name', 'theme', 'gauge', 'depth'].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width).map((r) => ({ x: r.x - 6, y: r.y - 6, w: r.width + 12, h: r.height + 12 })), ...director!.uncovered().map(around)],
-  };
-  const tagged = list.map((l) => shown.get(l.id) ?? shown.set(l.id, tagFor(l)).get(l.id)!);
-  const names: Named[] = list.map((l, i) => ({ dot: stage.project(l.at) ?? { x: -99, y: -99 }, w: tagged[i].tag.offsetWidth, h: tagged[i].tag.offsetHeight, part: l.part.map(around) }));
-  const total = () => names.reduce((sum, _, i) => sum + cost(names, tagged.map((s) => s.goal), i, field), 0);
-  // Names keep their places while the view drifts, and look for new ones only when something gets in the way.
-  const key = [...live, innerWidth, innerHeight, Math.round(c.top)].join();
-  if (key !== chosen.key || total() > chosen.cost + 60) {
-    arrange(names, field).forEach((spot, i) => (tagged[i].goal = spot));
-    chosen = { key, cost: total() };
-  }
-  tagged.forEach((s, i) => {
-    const { dot } = names[i], ease = calm.matches || !s.at.x && !s.at.y ? 1 : 0.16;
-    s.at = { x: s.at.x + (s.goal.x - s.at.x) * ease, y: s.at.y + (s.goal.y - s.at.y) * ease };
-    if (s.tag instanceof HTMLButtonElement) s.tag.setAttribute('aria-pressed', String(part === list[i].id));
-    // On its way to a new place a name must not pass over its own dot.
-    const near = joint(boxOf(names[i], s.at), dot);
-    if (Math.hypot(near.x - dot.x, near.y - dot.y) < 6) s.at = s.goal;
-    const box = boxOf(names[i], s.at), from = joint(box, dot);
-    const hide = dot.x < 0 || dot.x > innerWidth || dot.y < 0 || dot.y > innerHeight;
-    for (const e of [s.tag, ...s.marks]) e.style.visibility = hide ? 'hidden' : 'visible';
-    s.tag.style.transform = `translate(${box.x.toFixed(1)}px, ${box.y.toFixed(1)}px)`;
-    for (const [k, v] of Object.entries({ x1: from.x, y1: from.y, x2: dot.x, y2: dot.y, cx: dot.x, cy: dot.y })) for (const m of s.marks) m.setAttribute(k, v.toFixed(1));
-  });
-}
-
-// ---------------------------------------------------------------- The size comparison
-
-const marker = document.querySelector<HTMLElement>('#depth i')!;
-let measured = '';
-function showRuler(metres: number): void {
-  const depth = (Math.log10(2) - Math.log10(metres)) / 8;
-  marker.style.top = `${Math.max(0, Math.min(1, depth)) * 100}%`;
-  const text = readable(metres);
-  if (text === measured) return;
-  measured = text;
-  const thing = nearestThing(metres);
-  $('ruler').replaceChildren(el('span', { textContent: 'This view is ' }), `${text} wide`, el('span', { textContent: `. ${thing}` }));
 }
 
 function readGate(): void {
@@ -361,78 +374,26 @@ function readGate(): void {
   out.textContent = slider.ariaValueText = text;
 }
 
-// ---------------------------------------------------------------- The still picture, until the live one is ready
-
-/** Stands in for the live scene and hands over to it from the same camera, so the change cannot be seen. */
-class Still {
-  private box = el('div', { id: 'still', ariaHidden: 'true' });
-  private img = el('img', { alt: '', decoding: 'async' });
-  /** Set once a letter has been pressed. The camera moves in, so the picture no longer follows the window. */
-  private moving = false;
-  constructor() {
-    // Nothing shows before the picture is there to fade in.
-    this.img.onload = () => this.box.classList.add('in');
-    this.box.append(this.img);
-    view.before(this.box);
-  }
-  private get shape() {
-    return shapeOf(innerWidth, innerHeight, clearing());
-  }
-  place(): void {
-    const { box, img, shape } = this, s = STILL[shape], src = `${import.meta.env.BASE_URL}desk/${shape}-${here.theme}.webp`;
-    if (img.getAttribute('src') !== src) img.src = src;
-    if (this.moving) return;
-    const free = clearing(), unit = unitIn(innerWidth, innerHeight, free, shape), k = unit / s.unit;
-    showRuler((innerWidth / unit) * 0.1);
-    Object.assign(img, { width: s.w, height: s.h });
-    box.style.transform = `translate(${(free.x + free.w / 2) * innerWidth - s.x * k}px, ${(free.y + free.h / 2) * innerHeight - s.y * k}px) scale(${k})`;
-  }
-  /** The key lights up and the camera starts towards it. */
-  approach(letter: string): void {
-    const s = STILL[this.shape], [x, y] = s.keys[letter], tap = el('i');
-    this.box.querySelector('i')?.remove();
-    Object.assign(tap.style, { left: `${x}px`, top: `${y}px` });
-    this.box.append(tap);
-    if (calm.matches) return;
-    const now = this.now(), free = clearing(), zoom = now.a * (this.moving ? 1.15 : 2.1);
-    // The key ends up most of the way to the middle of the clear part of the window.
-    const to = (a: number, b: number) => a + (b - a) * 0.7;
-    const cx = to(now.e + x * now.a, (free.x + free.w / 2) * innerWidth), cy = to(now.f + y * now.a, (free.y + free.h / 2) * innerHeight);
-    this.moving = true;
-    this.box.classList.add('moving');
-    this.box.style.transform = `translate(${cx - x * zoom}px, ${cy - y * zoom}px) scale(${zoom})`;
-    this.measure();
-  }
-  /** Keep the ruler true while the camera moves in. */
-  private measure(): void {
-    if (still !== this || director) return;
-    showRuler((innerWidth / (this.now().a * STILL[this.shape].unit)) * 0.1);
-    requestAnimationFrame(() => this.measure());
-  }
-  private now(): DOMMatrix {
-    return new DOMMatrix(getComputedStyle(this.box).transform);
-  }
-  /** Put the live camera where this picture is now. Called for every frame while the picture fades out over it, `dt` seconds apart. */
-  handOver(d: Director, dt = 0): void {
-    const s = STILL[this.shape], m = this.now(), free = clearing();
-    d.stage.replaceStill(s.from, m.a * s.unit, m.e + s.x * m.a - (free.x + free.w / 2) * innerWidth, m.f + s.y * m.a - (free.y + free.h / 2) * innerHeight, dt);
-  }
-  remove(): void {
-    this.box.remove();
-  }
-}
 let still: Still | undefined;
 
 // ---------------------------------------------------------------- Start
 
 async function start(): Promise<void> {
   readLink();
+  // A link to a page beyond the story has to wait for that page's words.
+  if (/^#[a-z]/.test(location.hash) && stopAt(location.hash.slice(1).split('/')[0]) < 0) {
+    rooms = await fetching;
+    readLink();
+  }
   showTheme();
   journey = takeJourney(here.letter);
-  showCaption();
+  still = new Still(clearing, () => here.theme);
+  const { place, own } = here;
+  if (stopAt() < 0) travel(place, { step: false, own });
+  else showCaption();
   writeLink();
-  still = new Still();
   still.place();
+  void fetching.then((r) => (rooms ??= r));
   try {
     const [{ Director }, look] = await Promise.all([
       import('./scene/journey'), import('./scene/look'),
@@ -444,12 +405,12 @@ async function start(): Promise<void> {
     next.resize(innerWidth, innerHeight, clearing());
     next.go('desk', { cut: true });
     await next.prepare();
-    // The visitor may have chosen a letter, a stop or the other light in the meantime.
+    // The visitor may have chosen a letter, a place or the other light in the meantime.
     director = next;
     director.setLetter(here.letter);
     look.setThemeMix(here.theme === 'night' ? 0 : 1);
     fit();
-    director.go(STOPS[here.stop].id === 'return' ? 'return' : 'desk', { cut: true });
+    director.go(here.place === 'return' ? 'return' : 'desk', { cut: true });
     // Draw once unseen, so that anything new for this letter is ready too.
     director.frame(0);
     await director.stage.settle();
@@ -464,16 +425,17 @@ async function start(): Promise<void> {
 }
 
 function run(look: typeof import('./scene/look')): void {
+  const d = director!;
   let last = performance.now(), touched = last, skip = false;
   let late = 0, frames = 0;
   for (const n of ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const) addEventListener(n, () => (touched = performance.now()), { passive: true });
   const frame = (now: number) => {
     requestAnimationFrame(frame);
     const goal = here.theme === 'night' ? 0 : 1, t = look.theme.t;
-    const busy = director!.stage.flying || t !== goal || now - touched < 20_000;
+    const busy = d.stage.flying || t !== goal || now - touched < 20_000;
     // Nobody is moving anything: draw half as often and let the machine cool down.
     if (!busy && (skip = !skip)) return;
-    if (director!.stage.behind) return;
+    if (d.stage.behind) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     if (busy && !document.hidden) {
       frames++;
@@ -481,14 +443,22 @@ function run(look: typeof import('./scene/look')): void {
     }
     last = now;
     if (t !== goal) look.setThemeMix(calm.matches ? goal : goal > t ? Math.min(1, t + dt / 2.4) : Math.max(0, t - dt / 2.4));
-    still?.handOver(director!, dt);
-    director!.frame(dt);
-    placeLabels();
-    showRuler(director!.stage.scaleOf * 0.1 * innerWidth);
-    $('slow').classList.toggle('ahead', director!.stage.flying || director!.stop !== STOPS[here.stop].id);
+    still?.handOver(d, dt);
+    if (landing && d.time >= 0 && !d.stage.flying) {
+      if (landing.place === d.stop) {
+        d.pace = 0;
+        d.scrub(landing.time);
+      }
+      landing = undefined;
+    }
+    d.frame(dt);
+    placeNames(d, here.place === 'computer' ? choosePart : undefined, part);
+    showRuler(d.stage.scaleOf * 0.1 * innerWidth);
+    showTime(d);
+    $('slow').classList.toggle('ahead', d.stage.flying || d.stop !== here.place);
     readGate();
     // More than one frame in ten is late.
-    if (late > 9) director!.stage.soften();
+    if (late > 9) d.stage.soften();
     if (late > 9 || frames > 90) late = frames = 0;
   };
   requestAnimationFrame((n) => {
@@ -499,13 +469,17 @@ function run(look: typeof import('./scene/look')): void {
     setTimeout(() => {
       still?.remove();
       still = undefined;
-      // Whoever pressed a letter or followed a link to a later stop travels there from the desk.
-      const { id } = STOPS[here.stop];
-      if (director!.stop !== id) director!.go(id, { calm: calm.matches });
+      // Whoever pressed a letter or followed a link to another place travels there from the desk.
+      if (d.stop !== here.place || wanted.look) fly();
       if (Object.keys(early).length) {
-        Object.assign(director!.now, early);
-        director!.take(early);
+        Object.assign(d.now, early);
+        d.take(early);
       }
+      d.more(() => {
+        const list = waiting;
+        waiting = [];
+        for (const f of list) f();
+      }).then(() => root.setAttribute('data-complete', ''), (e) => console.error(e));
     }, 700);
   });
   view.addEventListener('webglcontextlost', (e) => {
@@ -523,11 +497,14 @@ function readFlat(): void {
   view.remove();
   // The stills were taken once, with one letter.
   const shown = takeJourney('a');
-  const draw = () => caption.replaceChildren(...STOPS.map((s, i) => el('section', {},
-    el('img', { src: `${import.meta.env.BASE_URL}stills/${s.id}-${here.theme}.jpg`, alt: s.picture(shown), loading: 'lazy', width: 1200, height: 750 }),
-    el(i ? 'h2' : 'h1', { textContent: s.title, tabIndex: -1 }), ...s.text(journey).map((t) => el('p', { textContent: t })),
-    ...(i ? [] : [letterKeys(), el('p', { className: 'hint', textContent: 'This device cannot show the 3D version, so the journey is told in pictures. They follow the letter a; the words follow the letter you choose.' })]),
-    ...(s.id === 'computer' ? [el('ul', {}, ...PARTS.map((p) => el('li', { textContent: `${p.name}: ${p.says}` })))] : []), finePrint(s))));
+  const draw = () => {
+    if (room) return caption.replaceChildren(el('section', {}, el('h1', { textContent: room.title, tabIndex: -1 }), ...room.draw(), depthRow(), button('Follow a key press', () => travel('desk'))));
+    caption.replaceChildren(...STOPS.map((s, i) => el('section', {},
+      el('img', { src: `${import.meta.env.BASE_URL}stills/${s.id}-${here.theme}.jpg`, alt: s.picture(shown), loading: 'lazy', width: 1200, height: 750 }),
+      el(i ? 'h2' : 'h1', { textContent: s.title, tabIndex: -1 }), ...words(s),
+      ...(i ? [] : [letterKeys(), el('p', { className: 'hint', textContent: 'This device cannot show the 3D version, so the journey is told in pictures. They follow the letter a; the words follow the letter you choose.' }), depthRow()]),
+      ...(s.id === 'computer' ? [el('ul', {}, ...PARTS.map((p) => el('li', { textContent: `${p.name}: ${p.says}` })))] : []), ...fine(s))));
+  };
   draw();
   const flip = $('theme').onclick!;
   $('theme').onclick = (e) => {
@@ -535,7 +512,7 @@ function readFlat(): void {
     draw();
   };
   drawFlat = draw;
-  if (here.stop) travel(here.stop, true, false);
+  if (here.place !== 'desk') travel(here.place, { cut: true, step: false, own: here.own });
 }
 
 void start().then(() => root.setAttribute('data-ready', ''));

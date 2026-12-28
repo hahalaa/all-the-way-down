@@ -5,6 +5,7 @@ import { Heap } from '../src/model/heap';
 import { addBits, conduction, fullAdder, nand } from '../src/model/logic';
 import { System } from '../src/model/system';
 import { CLAIMS } from '../src/content/claims';
+import { PAGE as PLAYGROUND } from '../src/content/playground';
 import { STOPS } from '../src/content/stops';
 import { NotesApp, REGIONS, takeJourney } from '../src/model/app';
 
@@ -162,7 +163,7 @@ describe('one key press', () => {
 
 describe('sources', () => {
   it('gives every claim in the journey a checked source, and lists none that is unused', () => {
-    const used = new Set(STOPS.flatMap((s) => s.claims));
+    const used = new Set([...STOPS, PLAYGROUND].flatMap((s) => s.claims));
     expect([...used].sort()).toEqual(Object.keys(CLAIMS).sort());
     for (const c of Object.values(CLAIMS)) {
       expect(c.sources.length).toBeGreaterThan(0);

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { dataColor, glow, mats, mix, signal, theme } from './look';
 import { breathe, clamp, corners, ramp, tube, type V3 } from './kit';
 import { Stage, type Quality, type Shot, type World } from './stage';
+import type { Exhibit, Label, Moves } from './exhibit';
 import { buildComputer, CPU, STICK, STICKS } from './computer';
 import { buildRoom, SCREEN } from './room';
 import { BLOCKS, buildProcessor } from './processor';
@@ -10,15 +11,13 @@ import { buildHeap, buildLens, buildSystem } from './software';
 import { buildTransistor } from './transistor';
 import { buildCells } from './cells';
 import { NotesApp, REGIONS, takeJourney, type Journey } from '../model/app';
-import { PARTS, type StopId } from '../content/stops';
+import { PARTS } from '../content/stops';
 import { SUPPLY } from '../model/logic';
 import { DESK, shapeOf, type Free } from '../content/desk';
 
-/** Everything that opens, lifts or appears, from 0 to 1. */
-const REST = { key: 0, door: 0, cooler: 0, lid: 0, turn: 0, rise: 0, system: 0, heap: 0, lens: 0, chip: 0, quiet: 0 };
-type Moves = typeof REST;
-const OPEN: Partial<Moves> = { door: 1 };
-const STATES: Record<StopId, Partial<Moves>> = {
+const REST: Moves = { key: 0, door: 0, cooler: 0, lid: 0, turn: 0, rise: 0, system: 0, heap: 0, lens: 0, chip: 0, quiet: 0 };
+const OPEN: Moves = { door: 1 };
+const STATES: Record<string, Moves> = {
   desk: {}, key: { key: 1 }, computer: OPEN,
   system: { ...OPEN, cooler: 1, system: 1 },
   processor: { ...OPEN, cooler: 1, lid: 1, turn: 1, rise: 1 },
@@ -28,12 +27,11 @@ const STATES: Record<StopId, Partial<Moves>> = {
   cells: { ...OPEN, cooler: 1, lens: 1, chip: 1, quiet: 1 },
   pixel: {}, return: {},
 };
+/** How many seconds each scene plays for. The rest have nothing that plays. */
+const SPAN: Record<string, number> = { key: 2.8, system: 9.2, processor: 8.6, transistor: 12.2, heap: 11.8, lens: 6.2, cells: 5 };
 const CASE_TURN = -0.6;
 /** One step of a third of a second's fade, between 0 and 1. */
 const fade = (v: number, on: boolean, dt: number) => clamp(v + (on ? dt : -dt) * 3);
-
-/** `part` is what the name belongs to, as the corners of one or more boxes. */
-type Label = { id: string; text: string; at: THREE.Vector3; part: THREE.Vector3[][] };
 
 /** Everything that takes time to build, one part at a time so the page can answer in between. */
 async function buildParts() {
@@ -59,11 +57,13 @@ type Parts = Awaited<ReturnType<typeof buildParts>>;
 export class Director {
   readonly stage: Stage;
   journey: Journey = takeJourney('a');
-  stop: StopId = 'desk';
+  stop = 'desk';
   /** Seconds since arriving at this stop. Negative while still on the way. */
   time = 0;
+  /** While a scene is being wound back: how many times faster than it played. */
+  private rewind = 0;
   /** When each scene the visitor has left began, so it stays as it was while it goes out of sight. */
-  private left: Partial<Record<StopId, number>> = {};
+  private left: Record<string, number> = {};
   /** Set by the visitor on the transistor stop; undefined lets the scene play by itself. */
   volts: number | undefined;
   fold: number | undefined;
@@ -86,7 +86,9 @@ export class Director {
   /** Leaving the chip or a world inside it: nothing may close until the camera has climbed out. */
   private deep = false;
   /** The stops still to pass on a longer flight. The last one is where it ends. */
-  private route: StopId[] = [];
+  private route: string[] = [];
+  /** The scenes that arrive after the first picture is live. */
+  private exhibits = new Map<string, Exhibit>();
   /** The letter on the monitor. It stays there until the camera has left. */
   private typed = '';
   /** Whether the picture on its way to the monitor is seen to travel. */
@@ -130,6 +132,30 @@ export class Director {
     this.setLetter('a');
   }
 
+  /** Fetch and build the scenes beyond the first ones, a little at a time, while the visitor already looks around. `each` runs after every one. */
+  async more(each: () => void): Promise<void> {
+    const { buildMore } = await import('./more');
+    for await (const e of buildMore({ inside: this.pc.inside, clock: this.clock })) {
+      e.prepare?.(this.journey);
+      e.pose(1, 0, this.landscape, 0);
+      e.root.visible = false;
+      await this.stage.adopt(this.worlds.desk.scene, e.root);
+      e.pose(0, 0, this.landscape, 0);
+      REST[e.id] = this.from[e.id] = this.to[e.id] = this.moves[e.id] = 0;
+      STATES[e.id] = { ...e.moves, [e.id]: 1 };
+      if (e.span) SPAN[e.id] = e.span;
+      this.exhibits.set(e.id, e);
+      each();
+    }
+  }
+  /** Whether this place is ready to be visited. */
+  has(id: string): boolean {
+    return id in STATES;
+  }
+  exhibit<T extends Exhibit>(id: string): T | undefined {
+    return this.exhibits.get(id) as T | undefined;
+  }
+
   setLetter(letter: string): void {
     this.journey = takeJourney(letter);
     const { space } = new NotesApp();
@@ -138,6 +164,7 @@ export class Director {
     this.heap.prepare(this.journey);
     this.lens.prepare(this.journey, REGIONS.map((r) => Math.floor(space.translate(r.from).pa / 4096)));
     this.cells.prepare(this.journey);
+    for (const e of this.exhibits.values()) e.prepare?.(this.journey);
     this.pixel = this.room.monitor.pixelOf(this.journey.capital);
     this.room.monitor.ring.position.copy(this.pixel).sub(SCREEN.at);
     this.lit = undefined;
@@ -210,15 +237,20 @@ export class Director {
         const p = SCREEN.w / SCREEN.px;
         return { world: 'desk', at: this.pixel.clone(), yaw: 0.2, pitch: 0.12, w: p * 17, h: p * 13, aperture: 0.5 };
       }
+      default: {
+        const s = this.exhibits.get(stop)!.shot(L);
+        // Exhibits give their place on the motherboard, and turn with the case.
+        return s.world === 'desk' ? { ...s, at: this.pc.inside.localToWorld(s.at), yaw: CASE_TURN + s.yaw } : s;
+      }
     }
   }
 
   /** Go to a stop. Returns the length of the flight in seconds. */
-  go(stop: StopId, o: { cut?: boolean; calm?: boolean } = {}): number {
+  go(stop: string, o: { cut?: boolean; calm?: boolean } = {}): number {
     // Between the memory chip and the screen the picture travels through the computer, and so does the camera.
     const screen = [[this.stop, stop], [stop, this.stop]].some(([a, b]) => a === 'pixel' && STATES[b].cooler);
     // A transistor can only be reached through an open processor, and a memory cell through its chip.
-    const inside: StopId | undefined = stop === 'transistor' && this.moves.lid < 1 ? 'processor' : stop === 'cells' && this.moves.lens < 1 ? 'lens' : undefined;
+    const inside = stop === 'transistor' && this.moves.lid < 1 ? 'processor' : stop === 'cells' && this.moves.lens < 1 ? 'lens' : undefined;
     this.route = [stop];
     if (!o.cut && !o.calm) {
       if (inside) this.route.unshift(inside);
@@ -226,6 +258,7 @@ export class Director {
     }
     this.sending = stop === 'pixel' && this.stop !== 'return';
     this.left[this.stop] = this.clock.value - this.time;
+    this.rewind = 0;
     this.stop = stop;
     if (stop === 'transistor') this.volts = this.fold = undefined;
     const length = this.fly(this.route.shift()!, screen ? 1.7 : 2.6, o);
@@ -234,7 +267,7 @@ export class Director {
     return length;
   }
 
-  private fly(stop: StopId, seconds: number, o: { cut?: boolean; calm?: boolean } = {}): number {
+  private fly(stop: string, seconds: number, o: { cut?: boolean; calm?: boolean } = {}): number {
     const target = { ...REST, ...STATES[stop] };
     // The cooler stays out of the way until the memory stick is back in its slot.
     if (this.route.length) target.cooler = 1;
@@ -261,7 +294,7 @@ export class Director {
   /** Get every stop ready out of sight, in small steps, so that nothing stalls once the picture is live. */
   async prepare(): Promise<void> {
     const { stop: was, moves, time } = this;
-    for (const stop of Object.keys(STATES) as StopId[]) {
+    for (const stop of Object.keys(STATES)) {
       // Some cards are only drawn when their stop is first set up.
       Object.assign(this, { stop, time: 60, moves: { ...REST, ...STATES[stop] } });
       this.apply(0);
@@ -279,32 +312,58 @@ export class Director {
   }
 
   /** Seconds into a scene. One that has not been visited is finished. */
-  private at(stop: StopId): number {
+  private at(stop: string): number {
     return stop === this.stop ? this.time : this.clock.value - (this.left[stop] ?? -60);
   }
 
-  replay(): void {
-    this.time = 0;
+  /** Wind the scene back to its start and play it again. With reduced motion it dissolves there instead. */
+  replay(calm: boolean): void {
     this.volts = this.fold = undefined;
+    if (calm) {
+      this.stage.hold();
+      this.time = 0;
+    } else {
+      // Past its end a scene stands still, or repeats a last part that starts where the end is.
+      const end = SPAN[this.stop];
+      if (this.time > end) this.time = this.stop === 'cells' ? end + ((this.time - end) % 7) : end;
+      this.rewind = this.time / 0.9;
+    }
   }
 
-  frame(dt: number): void {
+  /** How fast the scenes play: 1 is normal and 0 stands still. The camera always moves at its own speed. */
+  pace = 1;
+  /** Go to a moment of this scene, forwards or back. */
+  scrub(time: number): void {
+    this.rewind = 0;
+    this.time = time;
+    this.scrubbed = true;
+  }
+  private scrubbed = false;
+  /** How long this stop plays for, or undefined if nothing here plays. */
+  get span(): number | undefined {
+    return SPAN[this.stop];
+  }
+
+  frame(real: number): void {
+    const dt = this.stage.flying || this.route.length || this.time < 0 ? real : real * this.pace;
     this.clock.value += dt;
-    this.time += dt;
+    this.time += this.rewind ? -real * this.rewind : dt;
+    if (this.rewind && this.time <= 0) this.time = this.rewind = 0;
     if (this.route.length && !this.stage.flying) this.fly(this.route.shift()!, 2);
     if (this.moved < 1) {
-      this.moved = Math.min(1, this.moved + dt / this.flight);
-      for (const k of Object.keys(REST) as (keyof Moves)[]) {
+      this.moved = Math.min(1, this.moved + real / this.flight);
+      for (const k of Object.keys(REST)) {
         // Things leave in the first half of the flight and arrive in the second.
         const out = this.to[k] < this.from[k];
         // Out of a small world, the heap waits until the camera has passed the place where it stands.
-        const late = this.deep && k === 'heap' ? 0.85 : k === 'system' || k === 'heap' || k === 'lens' || k === 'rise' ? 0.45 : k === 'turn' ? 0.35 : k === 'lid' ? 0.15 : 0;
+        const late = this.deep && k === 'heap' ? 0.85 : k === 'system' || k === 'heap' || k === 'lens' || k === 'rise' || this.exhibits.has(k) ? 0.45 : k === 'turn' ? 0.35 : k === 'lid' ? 0.15 : 0;
         this.moves[k] = mix(this.from[k], this.to[k], out ? (this.deep ? ramp(this.moved, Math.max(0.68, 1 - 1.1 / this.flight), 1) : k === 'door' ? ramp(this.moved, 0.4, 0.9) : ramp(this.moved, 0, 0.5)) : ramp(this.moved, late, Math.min(1, late + 0.55)));
       }
     }
     this.apply(dt);
-    this.stage.still = this.moved >= 1 && (this.time > 15 || ['desk', 'computer', 'pixel', 'return'].includes(this.stop));
-    this.stage.frame(dt, this.clock.value);
+    this.stage.still = this.moved >= 1 && !this.scrubbed && !this.rewind && !this.exhibits.get(this.stop)?.busy?.() && (this.pace === 0 || this.time > 15 || ['desk', 'computer', 'pixel', 'return'].includes(this.stop));
+    this.stage.frame(real, this.clock.value);
+    this.scrubbed = false;
   }
 
   private apply(dt: number): void {
@@ -361,11 +420,12 @@ export class Director {
     const s = this.at('transistor');
     const auto = { volts: SUPPLY * (ramp(s, 1.5, 3) - ramp(s, 5, 6) + ramp(s, 10.5, 12)), fold: ramp(s, 6.2, 9.8) };
     const want = { volts: this.volts ?? clamp(auto.volts, 0, SUPPLY), fold: this.fold ?? auto.fold };
-    const slide = this.volts === undefined && this.fold === undefined ? 1 : 1 - Math.exp(-dt * 5);
+    const slide = this.volts === undefined && this.fold === undefined && !this.rewind ? 1 : 1 - Math.exp(-dt * 5);
     this.now.volts += (want.volts - this.now.volts) * slide;
     this.now.fold += (want.fold - this.now.fold) * slide;
     if (stop === 'transistor' || near < 1e-3) this.transistor.pose(this.now, dt, 1 - clamp((Math.log(near) - Math.log(this.landscape ? 4.5e-9 : 6.5e-9)) / Math.log(12)));
     this.cells.pose(this.at('cells'));
+    for (const e of this.exhibits.values()) e.pose(m[e.id], this.at(e.id), this.landscape, dt);
   }
 
   private pulse(path: THREE.Mesh, on: boolean, dt: number): void {
@@ -378,6 +438,8 @@ export class Director {
   /** What no name may cover, as the corners of boxes. */
   uncovered(): THREE.Vector3[][] {
     if (this.stop === 'processor') return this.cpu.words();
+    const own = this.exhibits.get(this.stop)?.uncovered?.();
+    if (own) return own;
     if (this.stop === 'computer') return this.pc.others.map((b) => corners(b, this.pc.inside));
     // The frame around one pixel is smaller than its name.
     return this.stop === 'pixel' ? [corners(new THREE.Box3().setFromObject(this.room.monitor.ring, true))] : [];
@@ -408,7 +470,7 @@ export class Director {
       case 'pixel':
         return this.time > 1.4 ? [{ id: 'pixel', text: 'One pixel', at: this.pixel.clone().add(new THREE.Vector3(0, 0.0015, 0)), part: [] }] : [];
       default:
-        return [];
+        return this.exhibits.get(this.stop)?.labels?.(this.time) ?? [];
     }
   }
 }

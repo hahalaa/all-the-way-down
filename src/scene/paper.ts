@@ -1,7 +1,7 @@
 /** Things the diagrams are made of: cards with writing on them, tiles that each hold one byte or bit, and threads of light. */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { dataColor, glow, letterColor, mats, mix, onTheme, printed, uniformPair } from './look';
+import { dataColor, ends, glow, letterColor, mats, mix, onTheme, printed, SWEEP, sweep, TILE } from './look';
 import { box, canvas, MONO, put, sheet, type V3 } from './kit';
 
 const CARD_INK = {
@@ -68,21 +68,18 @@ export class Tiles {
     g.setAttribute('aGlyph', this.glyph);
     g.setAttribute('aState', this.state);
     const m = new THREE.MeshPhysicalMaterial({ specularIntensity: 0.25 });
-    onTheme((t) => {
-      m.color.copy(mats.tile.color);
-      m.roughness = mix(0.5, 0.6, t);
-    });
+    onTheme((t) => (m.roughness = mix(0.5, 0.6, t)));
     const u = {
       uSheet: { value: glyphSheet() }, uLetter: letterColor, uData: dataColor, uGlow: glow, uSize: { value: new THREE.Vector2(w, h) },
-      uInk: uniformPair('#b9c8da', '#1a0d05'), uFaded: uniformPair('#0b1017', '#d9c39b'), uDay: { value: 0 },
+      uBodies: ends(TILE), uInks: ends(['#b9c8da', '#1a0d05']), uFades: ends(['#0b1017', '#d9c39b']), ...sweep,
     };
-    onTheme((t) => (u.uDay.value = t));
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader
         .replace('void main() {', 'attribute vec2 aGlyph; attribute vec3 aState; varying vec2 vG; varying vec3 vS, vP; varying float vN;\nvoid main() { vG = aGlyph; vS = aState; vP = position; vN = normal.z;');
       s.fragmentShader = s.fragmentShader
-        .replace('void main() {', 'uniform sampler2D uSheet; uniform vec3 uLetter, uData, uInk, uFaded; uniform float uGlow, uDay; uniform vec2 uSize; varying vec2 vG; varying vec3 vS, vP; varying float vN; float mark; vec3 hue;\nvoid main() {')
+        .replace('void main() {', `uniform sampler2D uSheet; uniform vec3 uLetter, uData, uBodies[2], uInks[2], uFades[2]; uniform float uGlow; uniform vec2 uSize; varying vec2 vG; varying vec3 vS, vP; varying float vN; float mark; vec3 hue; ${SWEEP}
+void main() { float uDay = swept(); vec3 uInk = mix(uInks[0], uInks[1], uDay), uFaded = mix(uFades[0], uFades[1], uDay);`)
         .replace('#include <map_fragment>', `
           vec2 p = vP.xy / uSize.y; if (vN < 0.) p.y = -p.y;
           float id = vN < 0. ? vG.y : vG.x;
@@ -91,6 +88,7 @@ export class Tiles {
           vec2 uv = vec2(at.x + q.x, 16. - at.y - 1. + q.y) / 16.;
           mark = texture2D(uSheet, uv).r * step(.4, abs(vN));
           hue = mix(uData, uLetter, vS.y);
+          diffuseColor.rgb = mix(uBodies[0], uBodies[1], uDay);
           diffuseColor.rgb = mix(diffuseColor.rgb, uFaded, vS.z);
           diffuseColor.rgb = mix(diffuseColor.rgb, hue * mix(.16, .92, uDay), vS.x);
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(uInk, vec3(1., .95, .86), smoothstep(.6, .85, vS.x) * vS.y * uDay), mark * (1. - vS.z * .2 * (1. - uDay)));`)

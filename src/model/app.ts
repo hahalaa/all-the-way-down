@@ -132,10 +132,8 @@ export class NotesApp {
       for (let i = 0; i < 4; i++) this.mem.write8(this.space.translate(w.at + i, X).pa, (w.word >>> (8 * i)) & 255);
     this.cpu = new Cpu({
       fetch: (at) => [3, 2, 1, 0].reduce((v, i) => (v << 8) | this.mem.read8(this.space.translate(at + i, X).pa), 0),
-      read8: (at) => this.space.read8(at),
-      write8: (at, v) => this.space.write8(at, v),
-      read64: (at) => this.space.read64(at),
-      write64: (at, v) => this.space.write64(at, v),
+      read: (at, size) => this.space.read(at, size),
+      write: (at, size, v) => this.space.write(at, size, v),
     });
     this.cpu.pc = CODE_AT;
     this.cpu.set('sp', STACK_TOP);

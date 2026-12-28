@@ -93,6 +93,7 @@ test('the way on is in view at every stop, however short the window', async ({ p
   for (const [width, height] of [[844, 390], [1000, 600], [360, 640]]) {
     await page.setViewportSize({ width, height });
     for (const { id, title } of STOPS.slice(1)) {
+      // Only the part after # changes from stop to stop, so the page loads once for each size.
       await open(page, `?${width}#${id}/w/night`);
       await expect(heading(page)).toHaveText(title);
       await expect(page.locator('.go')).toBeInViewport({ ratio: 1 });
@@ -110,7 +111,7 @@ test('a damaged link opens the start, and a good one opens its stop', async ({ p
 
 test('the sources popup closes with its X, Escape or a click outside, and the X stays in view', async ({ page }) => {
   await open(page, '#lens/a/night');
-  await page.locator('summary').click();
+  await page.getByRole('button', { name: 'Expert' }).click();
   const popup = page.locator('dialog'), shut = popup.getByRole('button', { name: 'Close sources' });
   const show = async () => {
     await page.getByRole('button', { name: 'Sources for this stop' }).click();
@@ -169,7 +170,7 @@ test('a letter can be pressed as soon as the desk appears', async ({ page }) => 
 test('each name stays near its dot and covers no other name or dot', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const [stop, count] of [['computer', 7], ['processor', 5], ['transistor', 4], ['pixel', 1]] as const) {
-    await open(page, `?${stop}#${stop}/a/night`);
+    await open(page, `#${stop}/a/night`);
     await expect(page.locator('#labels .tag')).toHaveCount(count);
     await expect(page.locator('#labels circle')).toHaveCount(count);
     const names = await page.evaluate(() => {
@@ -239,7 +240,7 @@ test('text meets AA contrast in both themes', async ({ page }) => {
         const [r, g, b] = [1, 3, 5].map((i) => parseInt(css.getPropertyValue(name).trim().slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
       };
-      return [['--ink', '--plate'], ['--quiet', '--plate'], ['--letter', '--plate'], ['--ink', '--key'], ['--on-press', '--press']].map(([a, b]) => {
+      return [['--ink', '--plate'], ['--quiet', '--plate'], ['--letter', '--plate'], ['--ink', '--key'], ['--on-press', '--press'], ['--mark', '--edge'], ['--wire', '--edge']].map(([a, b]) => {
         const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x);
         return { pair: `${a} on ${b}`, ratio: (hi + 0.05) / (lo + 0.05) };
       });

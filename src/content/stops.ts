@@ -7,9 +7,11 @@ export type StopId = 'desk' | 'key' | 'computer' | 'system' | 'processor' | 'tra
 export type Stop = {
   id: StopId;
   title: string;
+  /** The same in one or two plain sentences. */
+  simple: (j: Journey) => string[];
   /** Paragraphs of the main text. */
   text: (j: Journey) => string[];
-  /** Exact terms, and what the picture leaves out. */
+  /** For experts: exact terms, and what the picture leaves out. */
   fine: (j: Journey) => string;
   claims: ClaimId[];
   /** How many times slower than real life the scene runs, in words. Left out where nothing is slowed. */
@@ -26,6 +28,7 @@ export const STOPS: Stop[] = [
   {
     id: 'desk',
     title: 'All the Way Down',
+    simple: () => ['Press a letter and follow it through the whole computer, all the way down and back.'],
     text: () => ['Press a letter. You will follow it through the whole computer, down to a single switch, and back up to one dot of light on this screen.'],
     fine: () => 'The computer on the desk is typical of modern desktops and copies no particular model. The computer and the desk are drawn to scale. The instructions, memory, page table, heap and adder are working models that run in your browser. The rest is illustration based on the sources listed.',
     claims: ['sizes'],
@@ -34,6 +37,7 @@ export const STOPS: Stop[] = [
   {
     id: 'key',
     title: 'The key',
+    simple: (j) => [`Pressing the key makes two strips of metal touch. The keyboard notices and passes on a number: ${j.key}.`],
     text: (j) => [
       'Your key travels about four millimetres. Partway down, two strips of metal touch, and a small controller inside the keyboard notices.',
       `It knows nothing about letters. All it has to report is that key number ${j.key} is down, and it waits to be asked. The computer asks many times a second.`,
@@ -46,6 +50,7 @@ export const STOPS: Stop[] = [
   {
     id: 'computer',
     title: 'Inside the computer',
+    simple: () => ['The number arrives on a big board that joins all the parts. One part does the thinking, one remembers, and one draws the picture.'],
     text: () => [
       'The key number runs down the cable and onto the motherboard, the large board that every other part plugs into.',
       'The processor does the work. The memory next to it holds whatever is being worked on right now. The graphics card draws the picture.',
@@ -57,6 +62,7 @@ export const STOPS: Stop[] = [
   {
     id: 'system',
     title: 'The operating system',
+    simple: (j) => [`One program is in charge of all the others. It sees that the number means ${j.letter}, and wakes up the notes app.`],
     text: (j) => [
       'The arriving key interrupts the processor. A processor has several cores, and each can run one program at a time. Core 1 drops what it was doing, and the operating system, the program in charge of all the others, steps in.',
       `Its keyboard driver looks up key number ${j.key} and finds your letter, ${j.letter}. The notes app has been asleep, waiting for a key. Now it wakes up and gets a turn.`,
@@ -69,6 +75,7 @@ export const STOPS: Stop[] = [
   {
     id: 'processor',
     title: 'One instruction',
+    simple: (j) => [`To the computer, ${j.letter} is the number ${j.before}. The app takes away 32 and gets ${j.after}, which is a capital ${j.capital}.`],
     text: (j) => [
       `The app wants a capital. Inside the computer ${j.letter} is the number ${j.before} and ${j.capital} is ${j.after}, so the app takes away 32. That line of code becomes one instruction, and the instruction is a number too.`,
       'A core fetches the instruction, works out what it means, reads your letter from a register (a slot that holds one number), does the sum and puts the answer back. The letter is stored as eight bits, each a 0 or a 1, and only one of them changes.',
@@ -81,6 +88,7 @@ export const STOPS: Stop[] = [
   {
     id: 'transistor',
     title: 'One switch',
+    simple: () => ['This is a switch with no moving parts. A small voltage on top lets electricity through underneath. Your computer has billions of them.'],
     text: () => [
       'This is a transistor. Put a voltage on its gate, the strip across the middle, and electrons gather in the silicon underneath. They form a path from one end, the source, to the other, the drain. Take the voltage away and the path is gone.',
       'Modern chips stand the silicon up as a thin fin, so the gate wraps over three sides of it. This gate reads the bit that changed. Before the sum that bit was 1, so it is on.',
@@ -94,6 +102,7 @@ export const STOPS: Stop[] = [
   {
     id: 'heap',
     title: 'A bigger block',
+    simple: () => ['The note was full, so the app asks for a bigger space, copies the note there and gives the old space back.'],
     text: () => [
       'The note was full: 16 characters in a block of 16. The app needs a bigger block, so it asks the heap, the part of its memory it can borrow from and give back to.',
       'The first free gap is too small. The next is big enough. The note is copied across, the old block goes back, and your letter drops in at the end. Look at the old block: it is marked free, yet the letters are still there.',
@@ -106,6 +115,7 @@ export const STOPS: Stop[] = [
   {
     id: 'lens',
     title: 'The Software Lens',
+    simple: (j) => [`The app only knows a made-up address for your letter. The computer looks up where it really is: ${place(j)}.`],
     text: (j) => [
       `Every place in memory has a number, called its address. The code says to put your letter at the end of the note. For the program, that place is address ${hex(j.va)}.`,
       `But the program’s addresses are private to it. The operating system keeps a list, the page table, that says where in the real memory each one is. Follow the light and you reach the letter itself, in ${place(j)}.`,
@@ -117,6 +127,7 @@ export const STOPS: Stop[] = [
   {
     id: 'cells',
     title: 'Eight tiny charges',
+    simple: (j) => [`Your ${j.capital} is held in eight tiny stores of electricity. Full means 1 and empty means 0.`],
     text: (j) => [
       `Each tube is a capacitor, a tiny store of electric charge, and each one holds one bit. Full is 1 and empty is 0. Together these eight read ${bits(j.after)}: your ${j.capital}.`,
       'The charge is always leaking away, so the chip reads every row and tops it up about thirty times a second. Switch off the power and the letter is gone.',
@@ -129,6 +140,7 @@ export const STOPS: Stop[] = [
   {
     id: 'pixel',
     title: 'One dot of light',
+    simple: (j) => [`The graphics card draws the new picture and sends it to the screen. This is one dot of your ${j.capital}: a red, a green and a blue light.`],
     text: (j) => [
       'The app hands over the job of drawing. The graphics card builds the new picture in its own memory and sends it down the cable to the monitor.',
       `The dot in the middle is one pixel of your ${j.capital}. It is really three small lamps, red, green and blue, each with its own brightness. From where you sit, they blur into a single colour.`,
@@ -140,11 +152,12 @@ export const STOPS: Stop[] = [
   {
     id: 'return',
     title: 'Back at the desk',
+    simple: (j) => [`There is your ${j.capital}. The whole trip took less time than a blink.`],
     text: (j) => [
       `There is your ${j.capital}, at the end of the note.`,
       'A screen that draws 60 pictures a second can keep a new letter waiting for up to 17 milliseconds. In that wait alone, a core that ticks three billion times a second ticks 50 million times.',
     ],
-    fine: () => '1 ÷ 60 of a second is 16.7 milliseconds, and 3 billion × 0.0167 is 50 million. This is the first, thin version of the journey: more parts, and the freedom to take the whole computer apart, come next.',
+    fine: () => '1 ÷ 60 of a second is 16.7 milliseconds, and 3 billion × 0.0167 is 50 million.',
     claims: [],
     picture: (j) => `The desk again. The note on the monitor now ends with the letter ${j.capital}.`,
   },

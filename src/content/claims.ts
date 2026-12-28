@@ -112,6 +112,26 @@ export const CLAIMS = {
     says: 'Freed memory is not cleared, so the old contents may remain.',
     sources: [{ name: 'SEI CERT C, MEM03-C', url: 'https://wiki.sei.cmu.edu/confluence/display/c/MEM03-C.+Clear+sensitive+information+stored+in+reusable+resources' }], checked,
   },
+  'stack-frame': {
+    says: 'Each call gets a frame on the stack for its variables and its return address. The frame goes away when the function returns.',
+    sources: [OSTEP('chapter 14', 'vm-api'), { name: 'RISC-V calling convention', url: 'https://github.com/riscv-non-isa/riscv-elf-psabi-doc/blob/master/riscv-cc.adoc' }], checked: '29 December 2026',
+  },
+  leak: {
+    says: 'Memory that a program forgets to give back is a leak. When the program ends, the operating system takes back all of its memory.',
+    sources: [OSTEP('chapter 14', 'vm-api')], checked: '29 December 2026',
+  },
+  dangling: {
+    says: 'Using memory after giving it back, or giving it back twice, is an error. The result can be anything, including a damaged heap.',
+    sources: [OSTEP('chapter 14', 'vm-api')], checked: '29 December 2026',
+  },
+  overflow: {
+    says: 'The stack has a limited size: 1 MB unless changed on Windows, and 8 MB for the first thread of a Mac program. A program that goes past the end of it touches memory it does not have and is stopped.',
+    sources: [{ name: 'Microsoft, thread stack size', url: 'https://learn.microsoft.com/en-us/windows/win32/procthread/thread-stack-size' }, { name: 'Apple, QA1419', url: 'https://developer.apple.com/library/archive/qa/qa1419/_index.html' }, { name: 'Linux manual, getrlimit', url: 'https://man7.org/linux/man-pages/man2/getrlimit.2.html' }, { name: 'Linux manual, pthread_attr_setguardsize', url: 'https://man7.org/linux/man-pages/man3/pthread_attr_setguardsize.3.html' }], checked: '29 December 2026',
+  },
+  gaps: {
+    says: 'Free memory can end up in pieces that are each too small for a request, even when there is enough in total.',
+    sources: [OSTEP('chapter 17', 'vm-freespace')], checked: '29 December 2026',
+  },
   paging: {
     says: 'Each program has its own page table, which turns its addresses into physical ones.',
     sources: [OSTEP('chapter 18', 'vm-paging'), { name: 'RISC-V privileged specification, Sv39', url: 'https://github.com/riscv/riscv-isa-manual/blob/main/src/priv/supervisor.adoc' }], checked,

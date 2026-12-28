@@ -23,13 +23,15 @@ export class PhysicalMemory {
   write8(pa: number, v: number): void {
     this.page(pa)[pa % PAGE] = v;
   }
+  /** Eight bytes at once. They must not cross into the next page, which could be anywhere. */
+  private word(pa: number): DataView {
+    return new DataView(this.page(pa).buffer, pa % PAGE, 8);
+  }
   read64(pa: number): bigint {
-    let v = 0n;
-    for (let i = 7; i >= 0; i--) v = (v << 8n) | BigInt(this.read8(pa + i));
-    return v;
+    return this.word(pa).getBigUint64(0, true);
   }
   write64(pa: number, v: bigint): void {
-    for (let i = 0; i < 8; i++) this.write8(pa + i, Number((v >> BigInt(8 * i)) & 0xffn));
+    this.word(pa).setBigUint64(0, v, true);
   }
 }
 
@@ -90,12 +92,12 @@ export class AddressSpace {
     for (let level = 2; level >= 0; level--) {
       const index = AddressSpace.index(va, level);
       const entryAt = table + index * 8;
-      const entry = this.mem.read64(entryAt);
+      const entry = this.mem.read64(entryAt), flags = Number(entry & 15n);
       walk.push({ level, index, entryAt, entry });
-      if (!(entry & 1n)) break;
+      if (!(flags & V)) break;
       const next = Number(entry >> 10n) * PAGE;
-      if (Number(entry & 14n)) {
-        if ((Number(entry & 14n) & need) !== need) break;
+      if (flags & (R | W | X)) {
+        if ((flags & need) !== need) break;
         return { pa: next + (va % PAGE), walk };
       }
       table = next;
@@ -109,13 +111,22 @@ export class AddressSpace {
   write8(va: number, v: number): void {
     this.mem.write8(this.translate(va, W).pa, v);
   }
+  /** Byte by byte, because a value may start on one page and end on the next, which can be anywhere. */
+  read(va: number, size: number): bigint {
+    if (size === 8 && va % 8 === 0) return this.mem.read64(this.translate(va).pa);
+    let v = 0n;
+    for (let i = size - 1; i >= 0; i--) v = (v << 8n) | BigInt(this.read8(va + i));
+    return v;
+  }
+  write(va: number, size: number, v: bigint): void {
+    if (size === 8 && va % 8 === 0) return this.mem.write64(this.translate(va, W).pa, v);
+    for (let i = 0; i < size; i++) this.write8(va + i, Number((v >> BigInt(8 * i)) & 0xffn));
+  }
   read64(va: number): bigint {
-    if (va % 8) throw new Error('Misaligned read');
-    return this.mem.read64(this.translate(va).pa);
+    return this.read(va, 8);
   }
   write64(va: number, v: bigint): void {
-    if (va % 8) throw new Error('Misaligned write');
-    this.mem.write64(this.translate(va, W).pa, v);
+    this.write(va, 8, v);
   }
 }
 
