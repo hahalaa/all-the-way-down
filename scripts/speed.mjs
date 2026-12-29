@@ -27,10 +27,16 @@ async function visit(name) {
   cdp.on('Network.loadingFinished', (e) => (bytes += e.encodedDataLength));
   if (slow) await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 1.25e6, uploadThroughput: 1.25e6 });
   await page.addInitScript((salt) => {
-    const { shaderSource, fenceSync } = WebGL2RenderingContext.prototype, seen = (window.seen = { gaps: [], draws: [], desk: 0 });
+    const { createShader, shaderSource, fenceSync } = WebGL2RenderingContext.prototype, vertexes = new WeakSet(), seen = (window.seen = { gaps: [], draws: [], desk: 0 });
+    // Asking the graphics driver which kind a shader is would hold up the page, and spoil the times.
+    WebGL2RenderingContext.prototype.createShader = function (type) {
+      const s = createShader.call(this, type);
+      if (type === this.VERTEX_SHADER) vertexes.add(s);
+      return s;
+    };
     WebGL2RenderingContext.prototype.shaderSource = function (s, text) {
       // The browser drops comments when it translates a shader for the Mac, so it takes a real instruction, one that never runs, to make it new.
-      const vertex = this.getShaderParameter(s, this.SHADER_TYPE) === this.VERTEX_SHADER;
+      const vertex = vertexes.has(s);
       shaderSource.call(this, s, text.replace(/void main\s*\(\s*\)\s*\{/, (m) => `${m} if (${vertex ? 'float(gl_VertexID)' : 'gl_FragCoord.x'} < -${salt}) ${vertex ? '{ gl_Position = vec4(0.); return; }' : 'discard;'}`));
     };
     // The site marks the end of every frame it draws, so this counts drawn frames and not calls to requestAnimationFrame.

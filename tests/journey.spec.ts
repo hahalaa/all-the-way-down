@@ -237,25 +237,32 @@ for (const [file, place, title] of [['more', 'atoms', 'Inside the silicon'], ['r
 }
 
 test('the picture is never empty while it gets less sharp', async ({ page }) => {
-  await open(page, '#computer/k/afternoon');
-  const { sizes, empty } = await page.evaluate(async () => {
-    const view = document.querySelector('canvas')!, small = new OffscreenCanvas(8, 8).getContext('2d', { willReadFrequently: true })!, sizes = new Set<number>();
-    let empty = 0;
-    // This runs after the site's own frame. It is slow enough that the site lowers its sharpness.
-    for (let i = 0; i < 60; i++) {
-      await new Promise((r) => requestAnimationFrame(r));
-      dispatchEvent(new PointerEvent('pointermove'));
-      const changed = !sizes.has(view.width) && sizes.size > 0;
-      sizes.add(view.width);
-      if (changed) {
-        small.clearRect(0, 0, 8, 8);
-        small.drawImage(view, 0, 0, 8, 8);
-        if (small.getImageData(4, 4, 1, 1).data[3] === 0) empty++;
+  type Watch = { watch: Promise<{ sizes: number; empty: number }> };
+  await page.addInitScript(() => {
+    // The site times its first pictures to choose a sharpness. Without the wait for the graphics chip, even a slow Mac starts at the full one.
+    WebGL2RenderingContext.prototype.readPixels = () => {};
+    (window as unknown as Watch).watch = (async () => {
+      while (!document.querySelector('#view.ready')) await new Promise((r) => setTimeout(r));
+      const view = document.querySelector('canvas')!, small = new OffscreenCanvas(8, 8).getContext('2d', { willReadFrequently: true })!, sizes = new Set<number>();
+      let empty = 0;
+      // This runs after the site's own frame. It is slow enough that the site lowers its sharpness.
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => requestAnimationFrame(r));
+        dispatchEvent(new PointerEvent('pointermove'));
+        const changed = !sizes.has(view.width) && sizes.size > 0;
+        sizes.add(view.width);
+        if (changed) {
+          small.clearRect(0, 0, 8, 8);
+          small.drawImage(view, 0, 0, 8, 8);
+          if (small.getImageData(4, 4, 1, 1).data[3] === 0) empty++;
+        }
+        for (const end = performance.now() + 30; performance.now() < end;);
       }
-      for (const end = performance.now() + 30; performance.now() < end;);
-    }
-    return { sizes: sizes.size, empty };
+      return { sizes: sizes.size, empty };
+    })();
   });
+  await open(page, '#computer/k/afternoon');
+  const { sizes, empty } = await page.evaluate(() => (window as unknown as Watch).watch);
   expect(sizes).toBeGreaterThan(1);
   expect(empty).toBe(0);
 });

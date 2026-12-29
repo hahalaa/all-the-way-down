@@ -4,7 +4,7 @@
 
 ## Where things stand
 
-The whole story is built: sixteen stops, from pressing a key to the lit pixel and back, at night and in the afternoon. Harry approved the look of the first eleven and checked them in Safari and on his phone by 29 December 2026. The rest of the first release (VISION.md, section 10) is being added one finished piece at a time. The stack and heap playground, free exploration, the code, the gates, the atoms, the graphics card and three "What happens when" scenes are in.
+The whole story is built: sixteen stops, from pressing a key to the lit pixel and back, at night and in the afternoon. Harry approved the look of the first eleven and checked them in Safari and on his phone by 29 December 2026. The rest of the first release (VISION.md, section 10) has been added since: the stack and heap playground, free exploration, the code, the gates, the atoms, the graphics card and three "What happens when" scenes. Harry has not checked these yet, and they have not run on a real phone or in the installed Safari, Firefox or Edge.
 
 ## The look
 
@@ -100,19 +100,24 @@ The rest are for building and checking.
 
 `scripts/speed.mjs` takes these measurements.
 
-The budget is 95% of frames within 17 ms on a laptop and 34 ms on a phone, and no freeze over 100 ms. Measured on 28 December 2026, on mains power, with the built site, an empty cache, shaders the Mac had never compiled, and headless Chrome on an Apple M3. Another program was using a full processor core throughout. "Before" is the version of 26 December.
+The budget is 95% of frames within 17 ms on a laptop and 34 ms on a phone, and no freeze over 100 ms. Nothing added later may be slower than the first journey (28 December 2026).
 
-| | Before | After |
+Measured on 29 December 2026 with both versions in turn, on mains power, with the built site, an empty cache, shaders the Mac had never compiled, and headless Chrome on an Apple M3. Another program was using a full processor core throughout.
+
+| | First journey | First release |
 | --- | --- | --- |
-| Desk on screen | 4.8 to 5.7 s | 0.06 to 0.07 s, or 0.15 s on a 10 Mbps connection |
-| A pressed letter moves the picture | after 4.8 to 5.7 s | at once |
-| Longest freeze while loading | 4.4 to 5.2 s | 0.05 s |
-| Live 3D takes over | 4.8 to 5.7 s | 5.1 to 6.2 s, behind the picture of the desk; 1.8 s once the Mac has the shaders |
-| Longest live frame, laptop | 1,417 ms | 17 to 33 ms in four runs, 83 ms in the fifth |
-| Longest live frame, phone size | 1,250 ms | 17 ms |
-| 95% of live frames within | 16.8 ms | 16.8 ms |
+| Desk on screen | 0.07 to 0.08 s, or 0.22 s on a 10 Mbps connection | 0.06 to 0.13 s, or 0.28 s on a 10 Mbps connection |
+| Live 3D takes over, behind the picture of the desk | 5.9 to 7.6 s | 5.9 to 6.4 s |
+| Longest freeze while loading, laptop | 100 to 130 ms, median 119 ms | 72 to 77 ms, median 76 ms |
+| Longest freeze while loading, phone size | 111 to 136 ms | 69 to 100 ms |
+| 95% of live frames within | 17.4 to 18.4 ms | 17.5 to 18.7 ms |
+| Longest live frame, laptop | 44 to 49 ms | 49 to 69 ms |
+| Longest live frame, phone size | 38 to 41 ms | 43 to 45 ms |
+| Frames later than 34 ms | 1 to 3 of about 3,200 | 2 to 6 of about 6,000, and 14 in one run |
 
-"After" is six runs of the final version. Twelve runs the day before, while the Mac was busier, had one freeze of 130 ms during loading and one of 100 ms after it.
+The laptop's loading freezes are from seven loads of each version. The other rows are from two to eight full visits. The first release has twice as many flights, so it has more chances of a late frame. The longest came around the computer stop, while further scenes were still being built in the background.
+
+On 28 December the first journey had 95% of its frames within 16.8 ms, and its longest live frame was 17 to 33 ms in four runs of five. Neither version reached that a day later, so the Mac was slower. Against the budget, both versions are 0.4 to 1.7 ms over for 95% of the frames on the laptop.
 
 When other programs slow the graphics chip, frames come late for a second or two until the sharpness drops. With a second browser straining the chip on purpose, the longest gap was 33 to 67 ms under moderate strain and 167 to 200 ms under heavy strain.
 
@@ -120,4 +125,6 @@ The phone is the same laptop with a 390 x 844 window at 3x. That checks the layo
 
 ## Next
 
-1. Fresh reviews of the facts, the pictures and the words, and a speed check on a real mid-range phone.
+1. Harry looks through the new parts and listens to the sound, in Safari and on a phone.
+2. A speed check on a real mid-range phone.
+3. Smaller steps when scenes are built in the background, so that no live frame takes longer than 34 ms.

@@ -45,3 +45,5 @@
 - A scene that is still being built is not in the list that a new key goes to. It checks once more when it is ready, or it shows the old key.
 - Changing the size of a canvas empties it. Do it before the frame is drawn and always draw that frame, or the picture blinks. A film of the page showed this; frames taken one at a time did not.
 - A small world's fog is set for a close view. From far away on a flight it hides everything, so it has to reach further as the camera draws back.
+- Asking WebGL for a shader's kind waits for the graphics driver, up to 34 ms each time. The speed script did this and measured its own delay. Note the kind when the shader is created.
+- GitHub's Macs are slow enough to start at the lowest sharpness. A test about sharpness has to begin at the full one, or there is nothing left to lower.
