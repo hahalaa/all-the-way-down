@@ -328,7 +328,7 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
       // Read it downwards: code and the program's own view, then the page table, then the real stick.
       const code = new Card(g, 1.0, 0.7, D, (c) => {
         write(c, 'The code', 0.04, 0.07, 0.056, QUIET);
-        c.fillStyle = 'rgba(255,0,0,.2)';
+        c.fillStyle = 'rgba(255,0,0,.34)';
         c.fillRect(0, 0.138 + 8 * 0.0575 - 0.04, 1.0, 0.056);
         CODE.forEach((l, i) => write(c, l, 0.04, 0.138 + i * 0.0575, 0.0405, TEXT, MONO));
       });
@@ -357,7 +357,7 @@ export function buildLens(parent: THREE.Object3D, clock: { value: number }) {
         write(c, 'the program says', 0.42, 0.07, 0.046, QUIET);
         write(c, 'it is really at', 1.32, 0.07, 0.046, QUIET, SANS, 'right');
         const y = 0.158;
-        c.fillStyle = 'rgba(255,0,0,.2)';
+        c.fillStyle = 'rgba(255,0,0,.34)';
         c.fillRect(0.02, y - 0.055, 1.32, 0.076);
         write(c, 'heap page', 0.04, y, 0.05, TEXT);
         write(c, hex(page), 0.42, y, 0.05, TEXT, MONO);

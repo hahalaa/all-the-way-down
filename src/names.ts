@@ -44,9 +44,10 @@ export function placeNames(director: Director, labels: Label[], choose?: (id: st
     return { x: Math.min(...x), y: Math.min(...y), w: Math.max(...x) - Math.min(...x), h: Math.max(...y) - Math.min(...y) };
   };
   const c = caption.getBoundingClientRect(), below = c.width > innerWidth * 0.9, west = below ? 6 : c.right + 8;
+  const controls = ['name', 'menu', 'theme', 'gauge', 'depth'].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width);
   const field: Field = {
     inside: { x: west, y: 6, w: innerWidth - west - 6, h: (below ? c.top : innerHeight) - 12 },
-    taken: [...['name', 'menu', 'theme', 'gauge', 'depth'].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width).map((r) => ({ x: r.x - 6, y: r.y - 6, w: r.width + 12, h: r.height + 12 })), ...director.uncovered().map(around)],
+    taken: [...controls.map((r) => ({ x: r.x - 6, y: r.y - 6, w: r.width + 12, h: r.height + 12 })), ...director.uncovered().map(around)],
   };
   const tagged = list.map((l) => shown.get(l.id) ?? shown.set(l.id, tagFor(l, choose)).get(l.id)!);
   for (const [i, { tag }] of tagged.entries()) if (tag.textContent !== list[i].text) tag.textContent = list[i].text;
@@ -66,7 +67,7 @@ export function placeNames(director: Director, labels: Label[], choose?: (id: st
     const near = joint(boxOf(names[i], s.at), dot);
     if (Math.hypot(near.x - dot.x, near.y - dot.y) < 6) s.at = s.goal;
     const box = boxOf(names[i], s.at), from = joint(box, dot);
-    const hide = dot.x < 0 || dot.x > innerWidth || dot.y < 0 || dot.y > innerHeight;
+    const hide = dot.x < 0 || dot.x > innerWidth || dot.y < 0 || dot.y > innerHeight || controls.some((r) => dot.x > r.left && dot.x < r.right && dot.y > r.top && dot.y < r.bottom);
     for (const e of [s.tag, ...s.marks]) e.style.visibility = hide ? 'hidden' : 'visible';
     s.tag.style.transform = `translate(${box.x.toFixed(1)}px, ${box.y.toFixed(1)}px)`;
     for (const [k, v] of Object.entries({ x1: from.x, y1: from.y, x2: dot.x, y2: dot.y, cx: dot.x, cy: dot.y })) for (const m of s.marks) m.setAttribute(k, v.toFixed(1));

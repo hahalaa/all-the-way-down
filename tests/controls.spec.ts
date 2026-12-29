@@ -31,6 +31,11 @@ test('the playground shows a leak, a use after free, gaps and a stack overflow',
   await expect(page.getByRole('button', { name: '16 bytes' })).toBeDisabled();
   await press('Start again');
   await expect(page.getByRole('button', { name: '16 bytes' })).toBeEnabled();
+  await press('16 bytes');
+  await press('Return');
+  await expect(said).toContainText('main returned');
+  await expect(said).toContainText('even cake');
+  await expect(page.getByRole('button', { name: '16 bytes' })).toBeDisabled();
 });
 
 test('the playground keeps the keyboard where it was', async ({ page }) => {

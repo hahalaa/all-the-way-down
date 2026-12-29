@@ -44,15 +44,18 @@ header > * { pointer-events: auto; background: var(--plate); padding: 7px 14px; 
 #theme:hover, .go:hover, .plain:hover { color: var(--letter); }
 
 /* The caption is the printed label beside a museum exhibit: solid paper, square corners, nothing floating. */
-#caption { position: fixed; left: 40px; bottom: 40px; width: 392px; max-height: calc(100% - 130px); overflow-y: auto; background: var(--plate); padding: 26px 28px 22px; }
+#caption { --top: 26px; --foot: 22px; position: fixed; left: 40px; bottom: 40px; width: 392px; max-height: calc(100% - 114px); overflow-y: auto; background: var(--plate); padding: var(--top) 28px var(--foot); }
+/* Words that go on above or below fade out, so that nobody takes a cut line for the end. */
+html:not(.flat) #caption::before, html:not(.flat) #caption::after { content: ''; display: block; position: sticky; z-index: 1; pointer-events: none; }
+html:not(.flat) #caption::before { top: calc(var(--top) * -1); height: var(--top); margin-top: calc(var(--top) * -1); background: linear-gradient(var(--plate), transparent); }
+html:not(.flat) #caption::after { bottom: calc(var(--foot) * -1); height: var(--foot); margin-bottom: calc(var(--foot) * -1); background: linear-gradient(transparent, var(--plate)); }
 #caption h1, #caption h2 { font: 500 35px/1.08 var(--serif); margin: 0 0 14px; letter-spacing: -.005em; text-wrap: balance; }
 [data-stop="desk"] #caption h1 { font-size: 50px; line-height: .98; }
 #caption :is(p, li) { font: 400 18.5px/1.48 var(--serif); margin: 0 0 12px; text-wrap: pretty; hanging-punctuation: first; }
 #caption .hint { font: 500 16px/1.4 var(--sans); color: var(--quiet); }
 .nav { display: flex; align-items: baseline; gap: 22px; margin-top: 12px; }
 /* The way on stays in sight however long the words are. */
-#caption .nav { position: sticky; bottom: -22px; background: var(--plate); padding: 6px 0; z-index: 1; }
-/* Words that go on below fade out, so that nobody takes a cut line for the end. */
+#caption .nav { position: sticky; bottom: calc(var(--foot) * -1); background: var(--plate); padding: 6px 0; z-index: 2; }
 #caption .nav::before { content: ''; position: absolute; inset: auto 0 100%; height: 16px; background: linear-gradient(transparent, var(--plate)); pointer-events: none; }
 .go { font: 700 19px/1.2 var(--sans); min-height: 44px; border-bottom: 3px solid var(--press); }
 .plain { min-height: 44px; }
@@ -192,11 +195,11 @@ html:not(.flat) .memory { position: absolute; width: 1px; height: 1px; overflow:
   #choices button { min-height: 46px; }
   #caption .said { min-height: 0; }
   .code { height: 100px; }
-  #caption { left: 0; right: 0; bottom: 0; width: auto; max-height: 47%; padding: 18px 20px calc(env(safe-area-inset-bottom) + 12px); }
+  #caption { --top: 18px; --foot: calc(env(safe-area-inset-bottom) + 12px); left: 0; right: 0; bottom: 0; width: auto; max-height: 47%; padding: var(--top) 20px var(--foot); }
   #caption h1, #caption h2 { font-size: 27px; margin-bottom: 8px; }
   [data-stop="desk"] #caption h1 { font-size: 36px; }
   #caption p { font-size: 17px; line-height: 1.42; margin-bottom: 9px; }
-  #caption .nav { margin-top: 6px; bottom: calc(env(safe-area-inset-bottom) * -1 - 12px); }
+  #caption .nav { margin-top: 6px; }
   .nav { gap: 16px; }
   .go { font-size: 17.5px; }
   .keys button { flex: 1 1 0; height: 44px; font-size: 18px; }
@@ -209,7 +212,7 @@ html:not(.flat) .memory { position: absolute; width: 1px; height: 1px; overflow:
   #labels button.tag { min-height: 36px; }
 }
 @media (max-height: 760px) and (min-aspect-ratio: 1/1) {
-  #caption { bottom: 24px; padding: 20px 24px 16px; }
+  #caption { --top: 20px; --foot: 16px; bottom: 24px; padding: var(--top) 24px var(--foot); }
   #caption h2 { font-size: 30px; }
   #caption p { font-size: 17px; }
   #gauge { bottom: 24px; }
@@ -218,11 +221,11 @@ html:not(.flat) .memory { position: absolute; width: 1px; height: 1px; overflow:
 @media (max-height: 560px) and (min-aspect-ratio: 1/1) {
   #name, #depth, #ruler span:first-child { display: none; }
   header { justify-content: flex-end; padding: 6px max(8px, env(safe-area-inset-right)); }
-  #caption { left: 0; top: 0; bottom: 0; width: min(46vw, 370px); max-height: none; padding: 14px 18px 8px max(18px, env(safe-area-inset-left)); }
+  #caption { left: 0; top: 0; bottom: 0; width: min(46vw, 370px); max-height: none; --top: 14px; --foot: 8px; padding: var(--top) 18px var(--foot) max(18px, env(safe-area-inset-left)); }
   #caption h2 { font-size: 25px; margin-bottom: 7px; }
   [data-stop="desk"] #caption h1 { font-size: 30px; margin-bottom: 7px; }
   #caption p { font-size: 16px; line-height: 1.38; margin-bottom: 8px; }
-  #caption .nav { margin-top: 4px; bottom: -8px; gap: 16px; }
+  #caption .nav { margin-top: 4px; gap: 16px; }
   .go { font-size: 17px; }
   .keys button { height: 38px; }
   #gauge { left: calc(min(46vw, 370px) + 12px); right: 12px; bottom: 8px; width: auto; text-align: left; padding: 4px 11px 5px; }

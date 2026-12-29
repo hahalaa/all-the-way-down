@@ -429,7 +429,7 @@ function clearing(): Free {
   }
   if (h <= SHORT) {
     const left = c.right + 12, top = $('theme').getBoundingClientRect().bottom + 6;
-    return { x: left / w, y: top / h, w: (w - left - 12) / w, h: (size.top - top - 8) / h };
+    return { x: left / w, y: top / h, w: (w - left - 12) / w, h: (size.top - opens - top) / h };
   }
   const left = c.right + 24;
   // In a narrow window the size box would cover the foot of the picture.

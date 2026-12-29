@@ -287,3 +287,13 @@ test('text meets AA contrast in both themes', async ({ page }) => {
     for (const { pair, ratio } of ratios) expect(ratio, `${pair}, ${theme}`).toBeGreaterThan(4.5);
   }
 });
+
+test('at the usual depth every caption fits its panel on a laptop', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone scrolls the words');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const letter of ['k', '7']) for (const { id, title } of STOPS) {
+    await open(page, `#${id}/${letter}/night`);
+    await expect(heading(page)).toHaveText(title);
+    expect(await page.locator('#caption').evaluate((c) => c.scrollHeight - c.clientHeight), `${id} with ${letter}`).toBeLessThanOrEqual(0);
+  }
+});

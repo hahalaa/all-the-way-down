@@ -119,7 +119,7 @@ export const STOPS: Stop[] = [
     title: 'Small decisions',
     simple: () => ['The arithmetic unit is built from gates. A gate looks at two bits and gives one answer. Nine of them together can add, and four more can remember.'],
     text: (j) => [
-      'The arithmetic unit is built from gates, tiny circuits that take two bits and answer with one. The wires between them carry the bits: a small voltage, the push that moves electricity, means 1, and no voltage means 0. The gates here answer 0 if both bits are 1, and otherwise 1.',
+      'The arithmetic unit is built from gates, tiny circuits that take two bits and answer with one. The wires between them carry the bits: a small voltage, the push that moves electricity, means 1, and none means 0. These gates answer 0 only if both bits are 1.',
       `Sums are done in columns, as on paper. ${j.changes ? 'Taking away 32 is the same as adding −32.' : 'To compare with 97, the unit adds −97 and looks at the answer.'} Nine gates do one column: one bit of your ${kindOf(j.letter)}, marked “your bit”, a bit of the other number, and the bit carried over.`,
       'Four more remember the answer after the sum has changed, because two of them feed each other in a loop.',
     ],
@@ -235,7 +235,7 @@ export const STOPS: Stop[] = [
     simple: (j) => [`There is your ${nameOf(j.capital)}. The whole trip took a fraction of a second.`],
     text: (j) => [
       `There is your ${nameOf(j.capital)}, at the end of the note.`,
-      'A screen that draws 60 pictures a second can keep a new letter waiting for up to 17 milliseconds. A core works in ticks, and does a little on each. At three billion ticks a second, that wait alone is 50 million of them.',
+      'A screen that draws 60 pictures a second can keep a key press waiting for up to 17 milliseconds. A core works in ticks, and does a little on each. At three billion ticks a second, that wait alone is 50 million of them.',
       'Now take it apart yourself.',
     ],
     fine: () => '1 ÷ 60 of a second is 16.7 milliseconds, and 3 billion × 0.0167 is 50 million.',

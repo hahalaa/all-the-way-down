@@ -19,7 +19,8 @@ export function playground(shell: Shell): Room {
   }, 'plain');
 
   const show = () => {
-    const s = play.state, now = s.frames.at(-1)!, next = FUNCTIONS[Math.min(s.frames.length, FUNCTIONS.length - 1)];
+    // Once main has returned, no frame is left.
+    const s = play.state, now = s.frames.at(-1) ?? { name: 'main', slots: [] }, next = FUNCTIONS[Math.min(s.frames.length, FUNCTIONS.length - 1)];
     scene()?.show(s);
     const lines = s.code.slice(-60);
     code.replaceChildren(...lines.map((l, i) => el(i === lines.length - 1 ? 'mark' : 'span', { textContent: `${'  '.repeat(Math.min(l.depth, 9))}${l.text}\n` })));

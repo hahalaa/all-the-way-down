@@ -153,6 +153,7 @@ export function buildGraphics({ inside, card: whole, clock }: Site): Exhibit {
   let last = -1;
   // Every core works at once, and each beat of theirs is one note.
   const sound = chime([0.3, 1], ...Array.from({ length: ROUNDS * 4 }, (_, i): [number, number] => [FROM + (i * ROUND) / 4, 3 + ((i * 3) % 7)]), [FROM + ROUNDS * ROUND + 0.3, 10]);
+  const around = (x: number, y: number, w: number, h: number) => [corners(new THREE.Box3(new THREE.Vector3(x - w / 2, y - h / 2, 0), new THREE.Vector3(x + w / 2, y + h / 2, 0.04)), root)];
   return {
     id: 'graphics', root, moves: { door: 1, cooler: 1 }, span: FROM + ROUNDS * ROUND + 2.4,
     shot: (wide) => ({ world: 'desk', at: new THREE.Vector3(1.2, 1.9 + 0.105, 1.55), yaw: 0.13, pitch: 0.02, w: wide ? 1.0 : 0.86, h: wide ? 1.08 : 1.14, aperture: 0.9 }),
@@ -198,13 +199,13 @@ export function buildGraphics({ inside, card: whole, clock }: Site): Exhibit {
     },
     labels(t) {
       if (t < 0.4) return [];
-      const spot = (x: number, y: number, z: number) => root.localToWorld(new THREE.Vector3(x, y, z)), around = (x: number, y: number, w: number, h: number) => [corners(new THREE.Box3(new THREE.Vector3(x - w / 2, y - h / 2, 0), new THREE.Vector3(x + w / 2, y + h / 2, 0.04)), root)];
+      const spot = (x: number, y: number, z: number) => root.localToWorld(new THREE.Vector3(x, y, z));
       return [
         { id: 'graphics-chip', text: 'Graphics chip', at: spot(DIE.w / 2, -DIE.h * 0.3, 0.03), part: around(0, 0, DIE.w, DIE.h) },
         { id: 'core-group', text: 'A group of 128 small cores', at: spot(-DIE.w / 2 + gw / 2, -gh, 0.034), part: around(-DIE.w / 2 + gw / 2, -gh, gw, gh) },
         { id: 'video-memory', text: 'Video memory', at: spot(0.1, -0.34, 0.02), part: MEMORY.map(([x, y]) => around(x, y, 0.12, 0.14)[0]) },
       ];
     },
-    uncovered: () => [corners(new THREE.Box3(new THREE.Vector3(-PANEL.w / 2, PANEL.y - tall / 2, 0.16), new THREE.Vector3(PANEL.w / 2, PANEL.y + tall / 2 + 0.075, 0.17)), root)],
+    uncovered: () => [corners(new THREE.Box3(new THREE.Vector3(-PANEL.w / 2, PANEL.y - tall / 2, 0.16), new THREE.Vector3(PANEL.w / 2, PANEL.y + tall / 2 + 0.075, 0.17)), root), ...around(0, 0, DIE.w, DIE.h)],
   };
 }

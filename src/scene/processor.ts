@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { dataColor, glow, mats, mix, onTheme, uniformPair } from './look';
 import { box, canvas, clamp, corners, copies, MONO, put, ramp, seeded, SANS, sheet, unitBox, type Spot, type V3 } from './kit';
-import { Card, Tiles } from './paper';
+import { Card, CARD_INK, Tiles } from './paper';
 import type { Journey } from '../model/app';
 
 /** The chip is 16 x 12 mm. Units are 10 cm. */
@@ -242,8 +242,8 @@ export function buildProcessor(parent: THREE.Object3D, at: V3) {
         line(bits.slice(0, 16), 0.2, 1.2, 0.31, '#0f0');
         line(bits.slice(16), 0.2, 1.54, 0.31, '#0f0');
       }
-      // The lamp that lights the chip shines on this card as well.
-    }, 0.01, 0.1);
+      // The lamp that lights the chip shines on this card as well, so the ink is darker or the words would glow.
+    }, 0.01, { ...CARD_INK, g: ['#76818f', CARD_INK.g[1]], b: ['#626d7c', CARD_INK.b[1]] });
     wide = landscape;
   };
 

@@ -207,6 +207,8 @@ export function buildGates({ anchor }: Site): Gates {
     uncovered: () => [
       ...TILES.map((k) => [ENDS[k][0] - 0.9, ENDS[k][1] - 1, ENDS[k][0] + 0.9, ENDS[k][1] + 0.6]),
       ...GATES.map((k) => [AT[k][0] - IN, AT[k][1] - H / 2, AT[k][0] + OUT, AT[k][1] + H / 2 - 0.05]),
+      // Where the wires of the loop cross.
+      [3.5, -5.6, 7.6, -3],
     ].map(([x0, y0, x1, y1]) => corners(new THREE.Box3(new THREE.Vector3(x0, y0, 0), new THREE.Vector3(x1, y1, 0.2)), g)),
   };
 }

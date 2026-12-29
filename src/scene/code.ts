@@ -27,7 +27,7 @@ export function buildCode({ inside, clock }: Site): Exhibit {
     const w = landscape ? 0.98 : 1.04, h = 0.1 + lines.length * gap + 0.02;
     code = new Card(g, w, h, D, (c) => {
       write(c, 'The code', 0.04, 0.068, 0.056, QUIET);
-      c.fillStyle = 'rgba(255,0,0,.2)';
+      c.fillStyle = 'rgba(255,0,0,.34)';
       c.fillRect(0, 0.138 + chosen * gap - gap * 0.72, w, gap);
       lines.forEach((l, i) => write(c, l, 0.04, 0.138 + i * gap, size, TEXT, MONO));
     });
