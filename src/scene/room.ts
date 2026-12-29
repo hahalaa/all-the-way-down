@@ -267,7 +267,7 @@ const ROWS: [string, number][][] = [
   [['ctrl', 1.25], ['alt', 1.25], ['', -0.001], ['cmd', 1.25], [' ', 6.25], ['alt', 1], ['fn', 1], ['ctrl', 1], ['←', 1], ['↓', 1], ['→', 1]],
 ];
 
-function keyboard(parent: THREE.Object3D) {
+async function keyboard(parent: THREE.Object3D) {
   const g = put(parent, new THREE.Group(), BOARD_AT, [0.07, 0, 0]);
   const W = 16 * KEY, H = 6.3 * KEY;
   const spots: { name: string; x: number; z: number; w: number }[] = [];
@@ -291,6 +291,7 @@ function keyboard(parent: THREE.Object3D) {
       c.fillText(s.name, s.x, s.z);
     }
   });
+  await breathe();
   const ink = (base: [string, string], text: [string, string]) => printed(print, { base, r: text, g: text, b: text }, { rough: 0.68, lit: [0.12, 0], polygonOffset: true, polygonOffsetFactor: -1 });
   const pale = ink(['#222932', '#efe2c6'], ['#a9b8c9', '#4a3324']), tinted = ink(['#161b21', '#8d9b75'], ['#a9b8c9', '#f6ead0']);
   const top = (s: { x: number; z: number; w: number }) => {
@@ -464,6 +465,7 @@ export async function buildRoom(scene: THREE.Scene, clock: { value: number }) {
   for (const y of [win.y0, win.y0 + tall * 0.64, win.y1]) box(frame, mats.frame, [mid, y, wallZ + 0.1], [win.x1 - win.x0 + 0.2, 0.18, 0.34], 0.03);
   box(frame, mats.frame, [mid, win.y0 - 0.06, wallZ + 0.4], [win.x1 - win.x0 + 0.7, 0.12, 0.9], 0.03);
   bake(frame);
+  await breathe();
   const view = sheet(g, outside(clock), [mid, win.y0 + tall / 2, wallZ - 1.2], win.x1 - win.x0 + 5, tall + 3.2);
   view.castShadow = view.receiveShadow = false;
   // The wall blocks sunlight only where there is wall, so the window's shape falls across the desk.
@@ -553,6 +555,6 @@ export async function buildRoom(scene: THREE.Scene, clock: { value: number }) {
   await breathe();
   const screen = monitor(g);
   await breathe();
-  return { monitor: screen, keyboard: keyboard(g) };
+  return { monitor: screen, keyboard: await keyboard(g) };
 }
 

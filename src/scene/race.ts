@@ -7,7 +7,7 @@ import { addUp, COLUMNS, kept, MISS, PER_LINE, ROWS, type Order, type Read } fro
 
 const ORDERS: { order: Order; title: string; code: string }[] = [
   { order: 'rows', title: 'Along the rows', code: 'sum += grid[row][i]' },
-  { order: 'columns', title: 'Down the columns', code: 'sum += grid[i][column]' },
+  { order: 'columns', title: 'Down the columns', code: 'sum += grid[i][col]' },
 ];
 const ROW = T * 1.12, GRID = COLUMNS * T, GAP = 0.08, CACHE = PER_LINE * T, W = GRID + GAP + CACHE, HEAD = 0.21, HALF = HEAD + ROWS * ROW + 0.05;
 /** The most lines the visitor can give the cache. */
@@ -31,10 +31,10 @@ export function buildRace(site: Site): Race {
     cards: (card) => ORDERS.forEach(({ title, code }, half) => {
       const y = top(half) - 0.055;
       card(left + GRID / 2, y, GRID, 0.1, (c) => {
-        write(c, title, 0.025, 0.068, 0.062);
-        write(c, code, GRID - 0.025, 0.064, 0.033, QUIET, MONO, 'right');
+        write(c, title, 0.025, 0.067, 0.06);
+        write(c, code, GRID - 0.025, 0.066, 0.038, QUIET, MONO, 'right');
       });
-      for (const [x, w, text] of [[left + GRID / 2, GRID, 'Main memory'], [left + W - CACHE / 2, CACHE, 'Its cache']] as [number, number, string][]) card(x, y - 0.0925, w, 0.062, (c) => write(c, text, 0.025, 0.045, 0.046, QUIET));
+      for (const [x, w, text] of [[left + GRID / 2, GRID, 'Main memory'], [left + W - CACHE / 2, CACHE, 'Its cache']] as [number, number, string][]) card(x, y - 0.0925, w, 0.062, (c) => write(c, text, 0.025, 0.046, 0.054, QUIET));
       card(left + W - 0.1, y, 0.2, 0.1, (c) => write(c, 'ns', 0.03, 0.067, 0.062, QUIET));
     }),
     tell(tiles, t) {
@@ -54,7 +54,7 @@ export function buildRace(site: Site): Race {
           const arriving = s === now?.slot && coming >= 0, line = arriving ? coming : slots[s], n = line * PER_LINE + k, own = !arriving && n === now?.n;
           tiles.set(from + ROWS * COLUMNS + s * PER_LINE + k, {
             at: [left + GRID + GAP + (k + 0.5) * T, y0 - s * ROW, 0], glyph: line === undefined ? 0 : glyph(n), fade: line === undefined ? 0.6 : 0,
-            mute: true, lit: own ? 1 : line === undefined ? 0 : 0.4, letter: own ? 1 : 0, size: s < room ? (arriving ? 0.35 + 0.65 * along : 1) : 0,
+            mute: true, lit: own ? 1 : line === undefined ? 0 : 0.4, letter: own ? 1 : 0, size: s < room ? (arriving ? 0.7 + 0.3 * along : 1) : 0,
           });
         }
         const text = String(Math.round(Math.min(ns, reads.at(-1)!.to))).padStart(DIGITS);

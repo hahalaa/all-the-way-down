@@ -182,15 +182,15 @@ function smallParts(board: THREE.Object3D): void {
   // Neat rows near the parts they serve, then a scatter.
   const rows: [number, number, number, boolean, number][] = [
     [0.8, 1.86, 22, false, 0.017], [0.8, 1.84, 22, false, 0.017], [1.26, 1.92, 22, true, 0.017], [0.55, 1.29, 34, false, 0.026], [1.68, 0.9, 20, false, 0.026],
-    [1.62, 0.32, 16, true, 0.03], [2.22, 0.3, 16, true, 0.03], [2.14, 1.95, 18, true, 0.024], [0.3, 0.62, 12, false, 0.02], [1.9, 1.38, 12, false, 0.026], [0.42, 1.36, 14, true, 0.024],
+    [1.62, 0.32, 10, true, 0.03], [2.22, 0.3, 16, true, 0.03], [2.14, 1.95, 18, true, 0.024], [0.3, 0.62, 12, false, 0.02], [1.9, 1.38, 12, false, 0.026], [0.42, 1.36, 14, true, 0.024],
   ];
   for (const [x, y, n, up, gap] of rows) for (let i = 0; i < n; i++) add(x + (up ? 0 : i * gap), y + (up ? i * gap : 0), i % 3 ? 1 : 0, up);
   for (let i = 0; i < 420; i++) {
     const x = 0.32 + rand() * 2.0, y = 0.12 + rand() * 2.8;
     if ((Math.abs(x - CPU[0]) < 0.3 && Math.abs(y - CPU[1]) < 0.3) || (x > 1.5 && x < 1.9 && y > 1.35)) continue;
     const kind = rand() > 0.45 ? 1 : 0, up = rand() > 0.5;
-    // The diode stands here.
-    if (Math.abs(x - 2.2) < 0.06 && Math.abs(y - 2.62) < 0.05) continue;
+    // The diode and the crystal stand here.
+    if ((Math.abs(x - 2.2) < 0.06 && Math.abs(y - 2.62) < 0.05) || (Math.abs(x - 1.62) < 0.06 && Math.abs(y - 0.72) < 0.09)) continue;
     add(Math.round(x * 50) / 50, Math.round(y * 50) / 50, kind, up);
   }
   copies(board, unitBox, mats.ceramicPart, caps);
@@ -450,9 +450,10 @@ export async function buildComputer() {
   for (let i = 0; i < 5; i++) box(hub, mats.shellDark, [1.95 + (i - 2) * 0.09, 0.57, 0.0905], [0.012, 0.42, 0.003], 0, [0, 0, -0.5]);
   // Coin battery, firmware chip, clock crystal, sound chip, network chip
   rod(board, mats.plastic, [1.3, 0.25, 0.02], 0.115, 0.04, [Math.PI / 2, 0, 0], 40);
-  rod(piece('battery'), mats.steel, [1.3, 0.25, 0.035], 0.1, 0.032, [Math.PI / 2, 0, 0], 48);
+  rod(piece('battery'), mats.aluminium, [1.3, 0.25, 0.035], 0.1, 0.032, [Math.PI / 2, 0, 0], 48);
   chip(board, [1.6, 0.19, 0], 0.05, 0.05, ['FLASH', '32 MB'], true);
-  box(board, mats.steel, [1.62, 0.72, 0.014], [0.034, 0.12, 0.028], 0.012);
+  box(board, mats.steel, [1.62, 0.72, 0.017], [0.047, 0.114, 0.034], 0.016);
+  box(board, mats.steel, [1.62, 0.72, 0.003], [0.055, 0.122, 0.006], 0.003);
   chip(board, [0.32, 0.44, 0], 0.07, 0.07, ['AUDIO'], true);
   chip(board, [0.38, 1.36, 0], 0.08, 0.08, ['NETWORK', '2.5G']);
   chip(board, [2.1, 1.5, 0], 0.09, 0.09, ['SUPER', 'I/O'], true);

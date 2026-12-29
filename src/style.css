@@ -57,7 +57,7 @@ html:not(.flat) #caption::after { bottom: calc(var(--foot) * -1); height: var(--
 /* The way on stays in sight however long the words are. */
 #caption .nav { position: sticky; bottom: calc(var(--foot) * -1); background: var(--plate); padding: 6px 0; z-index: 2; }
 #caption .nav::before { content: ''; position: absolute; inset: auto 0 100%; height: 16px; background: linear-gradient(transparent, var(--plate)); pointer-events: none; }
-.go { font: 700 19px/1.2 var(--sans); min-height: 44px; border-bottom: 3px solid var(--press); }
+.go { font: 700 19px/1.2 var(--sans); min-height: 44px; text-align: left; border-bottom: 3px solid var(--press); }
 .plain { min-height: 44px; }
 .nav .count { margin-left: auto; white-space: nowrap; color: var(--quiet); }
 summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; color: var(--quiet); list-style: none; }

@@ -19,7 +19,7 @@ export function buildTurns(site: Site): Lanes {
     cards(card) {
       card(0, TOP - 0.04, W, 0.08, (c) => {
         write(c, 'Programs', 0.025, 0.056, 0.054);
-        write(c, 'lit: running now. pale: asleep', W - 0.025, 0.055, 0.043, QUIET, undefined, 'right');
+        write(c, 'lit: running now. faded: asleep', W - 0.025, 0.055, 0.043, QUIET, undefined, 'right');
       });
       card(0, TOP - 0.215, W, 0.066, (c) => write(c, 'Each square is one turn on a core', 0.025, 0.047, 0.046));
       for (let i = 0; i < set.cores; i++) card(LEFT + SIDE / 2 - 0.01, FIRST - i * ROW, SIDE - 0.04, 0.062, (c) => write(c, `Core ${i + 1}`, 0.02, 0.045, 0.046));

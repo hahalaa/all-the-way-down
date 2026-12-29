@@ -68,7 +68,7 @@ export const names = (shell: Shell, ids: string[]) => el('div', { className: 'ch
 function near(d: Director, id: string | undefined, most: number): string[] {
   const seen = d.inView(), kids = id ? within(id) : [...seen.keys()], { inside } = PARTS.get(id ?? 'desk')!;
   // From behind the case, the parts on its other side are out of sight.
-  const others = Math.abs(PARTS.get(id ?? 'desk')!.look?.[0] ?? 0) > 1 ? [] : [...seen].filter(([k, area]) => k !== id && !kids.includes(k) && area > 2400 && (PARTS.get(k)!.inside === inside || k === inside || kids.includes(PARTS.get(k)!.inside))).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  const others = Math.abs(PARTS.get(id ?? 'desk')!.look?.[0] ?? 0) > 1 ? [] : [...seen].filter(([k, area]) => k !== id && k !== 'desk' && !kids.includes(k) && area > 2400 && (PARTS.get(k)!.inside === inside || k === inside || kids.includes(PARTS.get(k)!.inside))).sort((a, b) => b[1] - a[1]).map(([k]) => k);
   // In the window, with neither another part nor the words before it.
   const open = (k: string) => {
     const at = d.spot(k), top = at && document.elementFromPoint(at.x, at.y);
